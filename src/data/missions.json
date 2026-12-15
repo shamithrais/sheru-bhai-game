@@ -1,0 +1,52 @@
+[
+  {
+    "id": "m01_basanti_gayab",
+    "title": "Basanti Gayab Hai",
+    "district": "chai_chowk",
+    "intro": "d_m01_intro",
+    "objectives": [
+      { "type": "goto", "poi": "tapri", "r": 3, "text": "Tapri par jao — Chintu wait kar raha hai" },
+      { "type": "talk", "poi": "chintu", "dialogue": "d_m01_chintu" },
+      { "type": "goto", "poi": "clue_salon", "r": 3, "text": "Gold toothpick clue: Salon dekho" },
+      { "type": "goto", "poi": "clue_paan", "r": 3, "text": "Clue 2: Paan ki dukaan" },
+      { "type": "goto", "poi": "clue_police", "r": 3, "text": "Clue 3: Police chowki (samosa ready rakhna)" },
+      { "type": "chase", "vehicle": "thiefAuto", "catchR": 3.2, "text": "Chor auto ke peeche bhago — pakdo use!" },
+      { "type": "talk", "poi": "chintu", "dialogue": "d_m01_caught" }
+    ],
+    "reward": { "money": 200, "bhaukaal": 15 }
+  },
+  {
+    "id": "m02_chai_delivery",
+    "title": "Chai Delivery Jugaad",
+    "district": "chai_chowk",
+    "intro": "d_mummy_call",
+    "objectives": [
+      { "type": "deliver", "pois": ["delivery_kirana", "delivery_bhelpuri", "clue_paan"], "time": 90, "text": "3 dukaanon par chai pahunchao — jaldi!" }
+    ],
+    "reward": { "money": 300, "bhaukaal": 20 }
+  },
+  {
+    "id": "m03_cow_jam",
+    "title": "Cow Jam Chowk",
+    "district": "chai_chowk",
+    "intro": "d_m03_intro",
+    "objectives": [
+      { "type": "clearCows", "n": 3, "text": "Cow jam hatao — Honk (H), Gabbar (Q) ya chai trick!" },
+      { "type": "collect", "kind": "laddoo", "n": 5, "text": "5 Golden Laddoo dhundo shehar mein" }
+    ],
+    "reward": { "money": 250, "bhaukaal": 20 }
+  },
+  {
+    "id": "m04_industrial_brawl",
+    "title": "Fatafat Takraav",
+    "district": "fatafat_industrial",
+    "intro": "d_m04_intro",
+    "objectives": [
+      { "type": "goto", "poi": "warehouse", "r": 3, "text": "Warehouse jao — Tiger ka adda" },
+      { "type": "fight", "count": 3, "text": "Goons ko dhool chatao! (Click/F punch)" },
+      { "type": "boss", "text": "TIGER TANDON ko harao!" }
+    ],
+    "reward": { "money": 1000, "bhaukaal": 30 },
+    "outro": "d_m04_outro"
+  }
+]

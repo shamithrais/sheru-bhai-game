@@ -1,0 +1,266 @@
+[
+ {
+  "rel": "01-vehicles/1948_indian_chief_black_hawk.glb",
+  "inMB": 10.39,
+  "outMB": 2.18,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/2020_maruti_suzuki_alto_800.glb",
+  "inMB": 24.19,
+  "outMB": 3.15,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/2023_volkswagen_id_buzz_gtx.glb",
+  "inMB": 47.45,
+  "outMB": 1.99,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/autorikshaw_-_indian_tuk_tuk.glb",
+  "inMB": 2.02,
+  "outMB": 0.23,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/excavator.glb",
+  "inMB": 35.75,
+  "outMB": 4.01,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/forklift_low_poly.glb",
+  "inMB": 2.83,
+  "outMB": 0.37,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/indian__bus.glb",
+  "inMB": 8.2,
+  "outMB": 1.54,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/indian_ricksha.glb",
+  "inMB": 6.54,
+  "outMB": 0.56,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/indian_truck.glb",
+  "inMB": 42.08,
+  "outMB": 4.61,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/indian_trunks.glb",
+  "inMB": 15.79,
+  "outMB": 3.05,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/jcb_backhoe_loader.glb",
+  "inMB": 36.96,
+  "outMB": 4.62,
+  "ok": true
+ },
+ {
+  "rel": "01-vehicles/tata_2515.glb",
+  "inMB": 2.53,
+  "outMB": 0.52,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/chibi_indian_child.glb",
+  "inMB": 3.27,
+  "outMB": 0.35,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/free_fire_character_in_indian_look.glb",
+  "inMB": 2.43,
+  "outMB": 0.3,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_bikes_driving_3d_character_model.glb",
+  "inMB": 4.11,
+  "outMB": 0.94,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_character_named_sanjay_t_pose_with_rigged.glb",
+  "inMB": 7.61,
+  "outMB": 1.42,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_farmer.glb",
+  "inMB": 135.66,
+  "outMB": 14.95,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_male_character.glb",
+  "inMB": 19.53,
+  "outMB": 2.04,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_male_metaverse_avatar_in_formal_dress.glb",
+  "inMB": 4.08,
+  "outMB": 0.75,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_man_in_dhoti.glb",
+  "inMB": 1.71,
+  "outMB": 0.35,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_man_rich.glb",
+  "inMB": 5.54,
+  "outMB": 0.61,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_old_village_man.glb",
+  "inMB": 16.22,
+  "outMB": 1.18,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_police_man.glb",
+  "inMB": 46.03,
+  "outMB": 3.99,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_police_officer.glb",
+  "inMB": 35.33,
+  "outMB": 2.88,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_theft_auto_character.glb",
+  "inMB": 2.74,
+  "outMB": 0.49,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_village_character_3d_model_green.glb",
+  "inMB": 16.7,
+  "outMB": 0.76,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_village_man_character_3d_model (1).glb",
+  "inMB": 4.77,
+  "outMB": 0.51,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_village_man_character_3d_model (3).glb",
+  "inMB": 4.14,
+  "outMB": 0.45,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_village_man_character_3d_model (4).glb",
+  "inMB": 4.21,
+  "outMB": 0.44,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/indian_village_man_character_3d_model.glb",
+  "inMB": 4.89,
+  "outMB": 0.56,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/rudra_cartoon_indian_character..glb",
+  "inMB": 9.13,
+  "outMB": 1.77,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/semi_cartoon_-_indian_human_3d_character.glb",
+  "inMB": 10.99,
+  "outMB": 1.41,
+  "ok": true
+ },
+ {
+  "rel": "02-characters/sheru_bhai.glb",
+  "inMB": 1.92,
+  "outMB": 0.39,
+  "ok": true
+ },
+ {
+  "rel": "03-animals/armored_horse.glb",
+  "inMB": 8.5,
+  "outMB": 0.78,
+  "ok": true
+ },
+ {
+  "rel": "03-animals/aurochs.glb",
+  "inMB": 58.15,
+  "outMB": 3.17,
+  "ok": true
+ },
+ {
+  "rel": "03-animals/bull.glb",
+  "inMB": 2.46,
+  "outMB": 0.36,
+  "ok": true
+ },
+ {
+  "rel": "03-animals/goat.glb",
+  "inMB": 2.43,
+  "outMB": 0.41,
+  "ok": true
+ },
+ {
+  "rel": "04-buildings/blue_house.glb",
+  "inMB": 2.51,
+  "outMB": 0.15,
+  "ok": true
+ },
+ {
+  "rel": "04-buildings/indian_house.glb",
+  "inMB": 3.03,
+  "outMB": 0.42,
+  "ok": true
+ },
+ {
+  "rel": "04-buildings/indian_house_-_gameasset.glb",
+  "inMB": 2.24,
+  "outMB": 0.32,
+  "ok": true
+ },
+ {
+  "rel": "04-buildings/indian_house_2_-_game_asset.glb",
+  "inMB": 4.28,
+  "outMB": 0.56,
+  "ok": true
+ },
+ {
+  "rel": "04-buildings/indian_house_old.glb",
+  "inMB": 5.23,
+  "outMB": 1.14,
+  "ok": true
+ },
+ {
+  "rel": "04-buildings/indian_house_with_tank.glb",
+  "inMB": 2.66,
+  "outMB": 0.47,
+  "ok": true
+ },
+ {
+  "rel": "04-buildings/indian_village_house_famous_3d_model.glb",
+  "inMB": 2.31,
+  "outMB": 0.31,
+  "ok": true
+ }
+]

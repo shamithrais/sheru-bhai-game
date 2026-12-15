@@ -1,0 +1,82 @@
+{
+  "d_m01_intro": [
+    { "speaker": "Chintu", "text": "Bhai... Basanti chori ho gayi.", "en": "Bro... Basanti has been stolen!" },
+    { "speaker": "Sheru", "text": "Kya bola?", "en": "What did you say?", "fx": "dramatic_zoom" },
+    { "speaker": "Chintu", "text": "Basanti. Chori. Reel ban rahi thi!", "en": "Basanti. Stolen. We were filming a reel!" },
+    { "speaker": "Sheru", "text": "Ruko. Chashma utara... phir pehna.", "en": "Wait. Glasses off... then back on.", "fx": "sunglasses_on" },
+    { "speaker": "Chintu", "text": "Bhai, aap rone wale ho?", "en": "Bro, are you about to cry?" },
+    { "speaker": "Sheru", "text": "...Chashme ke peeche... hero rota nahi.", "en": "...Behind these shades... heroes don't cry." },
+    { "speaker": "Sheru", "text": "Chai bana. Phir poora shehar jalaunga.", "en": "Make chai. Then I'll burn the whole city down.", "fx": "sunglasses_on" }
+  ],
+  "d_m01_chintu": [
+    { "speaker": "Chintu", "text": "Bhai, yeh dekho... sunehri toothpick!", "en": "Bro, look... a golden toothpick!", "fx": "dramatic_zoom" },
+    { "speaker": "Sheru", "text": "Chor bhi style mein chori karta hai?", "en": "Even the thief steals in style?" },
+    { "speaker": "Chintu", "text": "Salon dekho... pehla clue wahin milega.", "en": "Check the salon... the first clue is there." },
+    { "speaker": "Sheru", "text": "Phir paan dukaan... phir Dhaniram ko samosa!", "en": "Then the paan shop... then a samosa for Dhaniram!" },
+    { "speaker": "Pappu Pandit", "text": "Prediction: chor sunehra kuch bhulega!", "en": "Prediction: the thief will forget something golden!" },
+    { "speaker": "Sheru", "text": "Pandit ji, yeh toh ho gaya already!", "en": "Pandit ji, that already happened!" },
+    { "speaker": "Chintu", "text": "Bhai, salon se clue trail shuru karo!", "en": "Bro, start the clue trail at the salon!" }
+  ],
+  "d_m01_caught": [
+    { "speaker": "Chintu", "text": "Pakda! Bhai, auto rok diya!", "en": "Got him! Bro, the auto is stopped!", "fx": "dramatic_zoom" },
+    { "speaker": "Chor", "text": "Ruko bhai! Main toh delivery wala hoon!", "en": "Wait bro! I'm just a delivery guy!" },
+    { "speaker": "Sheru", "text": "Delivery? Basanti ke saath kya kar raha tha?", "en": "Delivery? What were you doing with Basanti?" },
+    { "speaker": "Chor", "text": "Tiger Tandon ne bheja tha! Tapri ki zameen chahiye use!", "en": "Tiger Tandon sent me! He wants the tapri land!" },
+    { "speaker": "Sheru", "text": "Meri tapri? Us par toh meri chai adhuri hai!", "en": "My tapri? My chai is unfinished there!" },
+    { "speaker": "Chintu", "text": "Bhai, Tiger ka warehouse... Fatafat zone!", "en": "Bro, Tiger's warehouse... in the Fatafat Zone!" },
+    { "speaker": "Sheru", "text": "Chalo, warehouse chalte hain. Scene banega!", "en": "Let's go to the warehouse. Time for a scene!", "fx": "sunglasses_on" }
+  ],
+  "d_mummy_call": [
+    { "speaker": "Mummy ji", "text": "Beta, khana khaya?", "en": "Son, have you eaten?" },
+    { "speaker": "Sheru", "text": "Mummy, abhi delivery chal rahi hai!", "en": "Mummy, I'm in the middle of a delivery!" },
+    {
+      "speaker": "Sheru",
+      "text": "Woh... khaya hi tha!",
+      "en": "Well... I did eat!",
+      "choice": [
+        {
+          "label": "Haan khaya (jhooth)",
+          "bhaukaal": 5,
+          "reply": { "speaker": "Mummy ji", "text": "Jhooth bola? Chappal ready hai.", "en": "Lied? Chappal is ready." }
+        },
+        {
+          "label": "Nahi khaya",
+          "bhaukaal": 15,
+          "reply": { "speaker": "Mummy ji", "text": "5 min ruk. Tiffin aa raha hai!", "en": "Wait 5 min. Tiffin coming!" }
+        }
+      ]
+    },
+    { "speaker": "Sheru", "text": "Thik hai! Chai delivery pehle, khana baad mein!", "en": "Okay! Chai delivery first, food later!" },
+    { "speaker": "Chintu", "text": "Bhai, teen dukaanon ka time khatam!", "en": "Bro, time's almost up for three shops!", "fx": "dramatic_zoom" }
+  ],
+  "d_m03_intro": [
+    { "speaker": "Chintu", "text": "Bhai! Chowk mein cow jam hai!", "en": "Bro! There's a cow jam at the chowk!", "fx": "dramatic_zoom" },
+    { "speaker": "Sheru", "text": "Gaayein? Ya traffic ne hartal ki hai?", "en": "Cows? Or has traffic gone on strike?" },
+    { "speaker": "Chintu", "text": "Teen gaayein... bilkul beech road par!", "en": "Three cows... right in the middle of the road!" },
+    { "speaker": "Gabbar", "text": "Maa... maa... takraav time!", "en": "Maa... maa... it's headbutt time!" },
+    { "speaker": "Chintu", "text": "Gabbar aa gaya! Bhai ka chaos dost!", "en": "Gabbar is here! Bro's chaos buddy!" },
+    { "speaker": "Sheru", "text": "Honk (H) bajao... Gabbar (Q) bulao!", "en": "Honk (H)... call Gabbar (Q)!" },
+    { "speaker": "Chintu", "text": "Ya chai trick... gaayein khush hokar jayengi!", "en": "Or the chai trick... happy cows will leave!" },
+    { "speaker": "Sheru", "text": "Jam hatao... phir paanch laddoo dhundho!", "en": "Clear the jam... then find five laddoos!" }
+  ],
+  "d_m04_intro": [
+    { "speaker": "Sheru", "text": "Warehouse aa gaya... Tiger ka adda!", "en": "Reached the warehouse... Tiger's den!" },
+    { "speaker": "Tiger Tandon", "text": "Main woh toofaan hoon jo tumhari chai ke pyale mein aayega!", "en": "I am the storm that will enter your chai cup!", "fx": "dramatic_zoom" },
+    { "speaker": "Sheru", "text": "Bhai, pyale mein toofaan hota hai, tum nahi.", "en": "Bro, storms go in cups, not you." },
+    { "speaker": "Tiger Tandon", "text": "...Mere writer ne yeh line likhi thi.", "en": "...My writer wrote that line." },
+    { "speaker": "Sheru", "text": "Writer ko bolo... chai pilaye pehle!", "en": "Tell your writer... serve chai first!" },
+    { "speaker": "Tiger Tandon", "text": "Mere goon tumhe dhool chata denge!", "en": "My goons will make you eat dust!" },
+    { "speaker": "Chintu", "text": "Bhai, teen goons... Click ya F se maro!", "en": "Bro, three goons... hit them with Click or F!" },
+    { "speaker": "Tiger Tandon", "text": "Aur phir... main tumhara scene khatam karunga!", "en": "And then... I will end your scene!", "fx": "dramatic_zoom" }
+  ],
+  "d_m04_outro": [
+    { "speaker": "Tiger Tandon", "text": "Ruko! Yeh kya... mere kandhe par?", "en": "Stop! What's this... on my shoulder?", "fx": "dramatic_zoom" },
+    { "speaker": "Chintu", "text": "Cockroach hai bhai! Tiger ka dar!", "en": "It's a cockroach bro! Tiger's fear!" },
+    { "speaker": "Tiger Tandon", "text": "Bachao! Isko hatao... main bhaag raha hoon!", "en": "Help! Remove it... I'm running away!" },
+    { "speaker": "Sheru", "text": "Toofaan haar gaya? Ek cockroach se?", "en": "The storm lost? To one cockroach?" },
+    { "speaker": "Tiger Tandon", "text": "Tapri tumhari... Basanti bhi tumhari!", "en": "The tapri is yours... Basanti is yours too!" },
+    { "speaker": "Chintu", "text": "Tapri bach gayi! Reel viral pakki!", "en": "Tapri is saved! The reel will go viral!" },
+    { "speaker": "Sheru", "text": "Chai Chowk surakshit. Sheru ka scene hai!", "en": "Chai Chowk is safe. This is Sheru's scene!", "fx": "sunglasses_on" },
+    { "speaker": "Sheru", "text": "Mumbai mein scene banega!", "en": "The scene will be made in Mumbai!", "fx": "dramatic_zoom" }
+  ]
+}

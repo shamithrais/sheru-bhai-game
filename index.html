@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Sheru Bhai: Bhaukaal Nagar</title>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- HUD (owned/styled by src/ui/hud.js + hud.css; ids are contractual, see CONTRACT.md) -->
+<div id="hud" class="hidden">
+  <div id="hud-top-left">
+    <div id="hud-money">₹20</div>
+    <div id="hud-hp-wrap"><div id="hud-hp-bar"></div><span id="hud-hp-label">❤️ 100</span></div>
+    <div id="hud-bhaukaal-wrap"><div id="hud-bhaukaal-bar"></div><span id="hud-bhaukaal-label">BHAUKAAL</span></div>
+  </div>
+  <div id="objective-panel"><div id="objective-title">🎯 Mission</div><div id="objective-text">…</div><div id="objective-sub"></div></div>
+  <canvas id="minimap" width="170" height="170"></canvas>
+  <div id="hud-buttons">
+    <button id="btn-shot" title="Screenshot meme">📸</button>
+    <button id="btn-clip" title="Record 10s clip">🎬</button>
+    <button id="btn-mute" title="Mute (M)">🔊</button>
+  </div>
+  <div id="interact-prompt" class="hidden">Press E</div>
+  <div id="timer-display" class="hidden">⏱ 90</div>
+</div>
+
+<div id="toast" class="hidden"><div id="toast-title"></div><div id="toast-sub"></div></div>
+<div id="caption-flash" class="hidden"></div>
+<div id="bhaukaal-vignette" class="hidden"></div>
+
+<!-- Dialogue (owned by src/ui/dialogue.js) -->
+<div id="dialogue-box" class="hidden">
+  <div id="dlg-speaker">Sheru</div>
+  <div id="dlg-text">…</div>
+  <div id="dlg-choices"></div>
+  <div id="dlg-next">E / Click ▸</div>
+</div>
+
+<!-- Phone panel (owned by hud.js) -->
+<div id="phone-panel" class="hidden">
+  <div id="phone-head">📱 SheruPhone <button id="phone-close">✕</button></div>
+  <canvas id="phone-map" width="300" height="300"></canvas>
+  <div id="phone-missions"></div>
+  <div id="phone-settings">
+    <button id="btn-lang">Language: Hinglish</button>
+    <button id="btn-quality">Quality: High</button>
+    <button id="btn-save">Save</button>
+  </div>
+  <div id="phone-tips">💡 Tip ऐसे ही मिलेगा…</div>
+</div>
+
+<!-- Touch controls (owned by hud.js; CSS shows only on coarse pointers) -->
+<div id="touch-ui">
+  <div id="joy-base"><div id="joy-knob"></div></div>
+  <div id="touch-btns">
+    <button class="tbtn" id="t-punch">👊</button>
+    <button class="tbtn" id="t-jump">⬆️</button>
+    <button class="tbtn" id="t-special">🐐</button>
+    <button class="tbtn" id="t-enter">E</button>
+    <button class="tbtn" id="t-honk">📣</button>
+  </div>
+</div>
+
+<!-- Fail screen (owned by hud.js) -->
+<div id="fail-screen" class="hidden">
+  <div id="fail-title">Sheru Bhai ka scene off ho gaya</div>
+  <div id="fail-sub"></div>
+  <button id="fail-retry">Utho, scene banao! (Respawn)</button>
+</div>
+
+<!-- Main menu (owned by main.js; styled in hud.css) -->
+<div id="menu-overlay">
+  <div id="menu-card">
+    <div id="menu-logo">🦁</div>
+    <h1>SHERU BHAI</h1>
+    <h2>BHAUKAAL NAGAR</h2>
+    <p id="menu-tagline">"Sheru Bhai ka Bullet chori ho gaya. Ab poora shehar jalega… pehle chai pi lete hain."</p>
+    <div id="loading-wrap"><div id="loading-bar"></div></div>
+    <div id="loading-text">Chai bana raha hai…</div>
+    <button id="btn-play" disabled>Scene Banega! ▶</button>
+    <div id="menu-controls">
+      WASD move · Mouse drag camera · Click/F punch · Q Gabbar 🐐 · E enter/talk · H honk 📣 · Space jump · Shift sprint · Tab phone 📱 · M mute
+    </div>
+    <div id="menu-quality-row">
+      Quality:
+      <button data-q="low">Low</button><button data-q="medium" class="qsel">Med</button><button data-q="high">High</button>
+    </div>
+  </div>
+</div>
+
+<div id="chapter-end" class="hidden">
+  <h1>🎬 CHAPTER 1 COMPLETE!</h1>
+  <p>Chai tapri bachi. Basanti wapas. Tiger… cockroach se dara.</p>
+  <p class="teaser">Coming soon: <b>Sheru Bhai 2: Mumbai Mein Scene</b> 🦁</p>
+  <button id="btn-freeroam">Free Roam — Shehar Ghumo</button>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
