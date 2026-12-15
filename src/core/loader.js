@@ -98,52 +98,79 @@ function cloneFor(gltf) {
 // opts: {parent, x, z, rotYDeg, mode, size, rxDeg, rzDeg}
 // Resilient: a model that ultimately fails to load becomes an empty placeholder
 // (logged) instead of rejecting — one bad fetch must never brick the whole boot.
+// PERF: normalized templates are cached per (rel,mode,size,rx,rz) — the expensive
+// precise skin-aware bbox runs ONCE per unique spec; repeat placements are cheap clones
+// (shared geometry/materials). This cut city load time several-fold on weak CPUs.
+const templateCache = new Map();
+
+function hasSkinned(root) {
+  let f = false;
+  root.traverse((o) => { if (o.isSkinnedMesh) f = true; });
+  return f;
+}
+
+function cloneTemplate(entry) {
+  const g = entry.skinned ? SkeletonUtils.clone(entry.wrap) : entry.wrap.clone(true);
+  g.userData = { ...entry.wrap.userData, footprint: { ...(entry.wrap.userData.footprint || {}) } };
+  // gltf kept OFF template userData (circular parser refs break Object3D.clone's JSON userData copy);
+  // attach it only to the placed clone.
+  g.userData.gltf = entry.gltf || null;
+  return g;
+}
+
 export async function placeModel(rel, opts = {}) {
-  let gltf;
-  try {
-    gltf = await loadModel(rel);
-  } catch (e) {
-    console.warn(`[loader] giving up on ${rel} after retries: ${e.message} — placing empty placeholder`);
-    const spec0 = ASSET_SPECS[rel] || { mode: 'max', size: 2 };
-    const wrap = new THREE.Group();
-    wrap.name = rel;
-    wrap.userData.footprint = { hx: 0.5, hz: 0.5, h: spec0.size, w: 1, d: 1 };
-    wrap.userData.rel = rel;
-    wrap.userData.failed = true;
-    wrap.userData.gltf = null;
-    wrap.position.set(opts.x || 0, opts.y || 0, opts.z || 0);
-    wrap.rotation.y = THREE.MathUtils.degToRad(opts.rotYDeg || 0);
-    if (opts.parent) opts.parent.add(wrap);
-    return wrap;
-  }
   const spec = ASSET_SPECS[rel] || { mode: 'max', size: 2 };
   const mode = opts.mode || spec.mode;
   const size = opts.size || spec.size;
-  const inner = cloneFor(gltf);
-  const wrap = new THREE.Group();
-  wrap.name = rel;
   const rxDeg = opts.rxDeg ?? spec.rx ?? 0;
   const rzDeg = opts.rzDeg ?? spec.rz ?? 0;
-  if (rxDeg) inner.rotation.x = THREE.MathUtils.degToRad(rxDeg);
-  if (rzDeg) inner.rotation.z = THREE.MathUtils.degToRad(rzDeg);
-  wrap.add(inner);
-  normalize(wrap, mode, size);
-  // Bake the (unscaled) centring/grounding offset into inner; wrap scale then applies it correctly.
-  // (Previously copied wrap.position which was already scaled -> double-scaled offset bug for cm/mm models.)
-  const off = wrap.userData._off || { x: 0, y: 0, z: 0 };
-  inner.position.set(off.x, off.y, off.z); wrap.position.set(0, 0, 0);
-  // footprint must reflect rotation about Y (swap hx/hz at 90/270)
-  let fp = { ...wrap.userData.footprint };
   const rotY = THREE.MathUtils.degToRad(opts.rotYDeg || 0);
-  if (Math.abs(Math.sin(rotY)) > 0.7) { const t = fp.hx; fp.hx = fp.hz; fp.hz = t; fp.w = fp.d === undefined ? fp.w : fp.d; }
-  wrap.userData.footprint = fp;
-  wrap.userData.rel = rel;
-  wrap.userData.gltf = gltf;
-  wrap.position.set(opts.x || 0, opts.y || 0, opts.z || 0);
-  wrap.rotation.y = rotY;
-  enableShadows(wrap);
-  if (opts.parent) opts.parent.add(wrap);
-  return wrap;
+  const key = `${rel}|${mode}|${size}|${rxDeg}|${rzDeg}`;
+
+  let entry = templateCache.get(key);
+  if (!entry) {
+    let gltf = null;
+    try {
+      gltf = await loadModel(rel);
+    } catch (e) {
+      console.warn(`[loader] giving up on ${rel} after retries: ${e.message} — placing empty placeholder`);
+    }
+    if (!gltf) {
+      const wrap = new THREE.Group();
+      wrap.name = rel;
+      wrap.userData.footprint = { hx: 0.5, hz: 0.5, h: size, w: 1, d: 1 };
+      wrap.userData.rel = rel;
+      wrap.userData.failed = true;
+      entry = { wrap, skinned: false, failed: true, gltf: null };
+    } else {
+      const inner = cloneFor(gltf);
+      const wrap = new THREE.Group();
+      wrap.name = rel;
+      if (rxDeg) inner.rotation.x = THREE.MathUtils.degToRad(rxDeg);
+      if (rzDeg) inner.rotation.z = THREE.MathUtils.degToRad(rzDeg);
+      wrap.add(inner);
+      normalize(wrap, mode, size);
+      // Bake the (unscaled) centring/grounding offset into inner; wrap scale applies it correctly.
+      const off = wrap.userData._off || { x: 0, y: 0, z: 0 };
+      inner.position.set(off.x, off.y, off.z); wrap.position.set(0, 0, 0);
+      wrap.userData.rel = rel;
+      enableShadows(wrap);
+      entry = { wrap, skinned: hasSkinned(wrap), gltf };
+    }
+    templateCache.set(key, entry);
+  }
+
+  const g = cloneTemplate(entry);
+  // footprint must reflect placement rotation about Y (swap hx/hz at 90/270)
+  let fp = { ...(g.userData.footprint || { hx: 0.5, hz: 0.5, h: size, w: 1, d: 1 }) };
+  if (Math.abs(Math.sin(rotY)) > 0.7) { const t = fp.hx; fp.hx = fp.hz; fp.hz = t; }
+  g.userData.footprint = fp;
+  g.userData.rel = rel;
+  if (entry.failed) g.userData.failed = true;
+  g.position.set(opts.x || 0, opts.y || 0, opts.z || 0);
+  g.rotation.y = rotY;
+  if (opts.parent) opts.parent.add(g);
+  return g;
 }
 
 // Start an animation clip on a (cloned) skinned group. Returns the mixer (also stored on userData).

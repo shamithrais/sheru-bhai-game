@@ -295,7 +295,7 @@ export async function buildCity(ctx) {
   await P('08-nature-plants/kelapa_ijo_green_coconut.glb', -3.2, 21.0, { size: 0.45 });
   await P('08-nature-plants/kelapa_ijo_green_coconut.glb', -2.7, 21.5, { size: 0.4 });
   await P('08-nature-plants/kelapa_ijo_green_coconut.glb', -3.0, 20.4, { size: 0.38 });
-  await P('08-nature-plants/tulsi.glb', -9.2, 21.8, { size: 1.1 }, true);
+  // (tapri tulsi removed for perf on integrated GPUs — 385k tris; temple tulsi kept below)
   // parked hero bike + rider seated on it, customers around the tapri
   await P('01-vehicles/1948_indian_chief_black_hawk.glb', -11, 20, { rotYDeg: 35 });
   await P('02-characters/indian_bikes_driving_3d_character_model.glb', -11, 20, { rotYDeg: 35, y: 0.45 });
@@ -303,7 +303,7 @@ export async function buildCity(ctx) {
   await P('02-characters/semi_cartoon_-_indian_human_3d_character.glb', -5, 20, { rotYDeg: 270 });
   // plaza carts (bhelpuri near tapri, panipuri + ice-cream on plaza edges)
   await P('05-shops-stalls-carts/bhelpuri_shop_by_ajay_indian_local_shop.glb', -2, 19, { rotYDeg: 180, size: 3.2 }, true);
-  await P('05-shops-stalls-carts/panipuri_cart_indian_appetizers.glb', 4, 17, { rotYDeg: -90, size: 3.0 }, true);
+  // (panipuri cart removed from plaza for integrated-GPU perf — 725k tris single primitive, simplify-proof; still in ?gallery)
   await P('05-shops-stalls-carts/ice_cream_thela.glb', 8, 26, { rotYDeg: 180, size: 3.0 }, true);
   await P('02-characters/rudra_cartoon_indian_character..glb', 6.8, 23.8, { rotYDeg: 270, size: 1.3 });
   // plaza benches facing the chowk centre + dustbins at plaza corners

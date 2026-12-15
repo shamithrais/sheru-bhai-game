@@ -57,6 +57,17 @@ camera.position.set(0, 22, 55);
 initLoader();
 initInput(renderer.domElement);
 initEnvironment({ scene, renderer });
+// Auto-perf: integrated/shared GPUs (Intel UHD/HD, Iris, Apple, SwiftShader) get Low by default
+// (no shadows, 1x pixels) — High/Medium reliably OOM-crashes integrated GPUs on this scene.
+// URL ?quality=... or the menu buttons still override.
+if (!params.has('quality')) {
+  try {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.VERSION) || '');
+    if (/intel|uhd|hd graphics|iris|apple|swiftshader|llvmpipe|basic render/i.test(gpu)) S.quality = 'low';
+  } catch {}
+}
 applyQuality({ scene, renderer }, S.quality);
 
 const targets = [];
@@ -150,10 +161,11 @@ let modelCount = 0;
 on('model-load-start', () => {
   if (S.mode !== 'menu') return;
   modelCount++;
-  const p = 0.05 + Math.min(0.85, modelCount / 111) * 0.4;
+  // 111 unique models load during city build: map them onto 5%..88% so the bar honestly tracks progress.
+  const p = 0.05 + Math.min(1, modelCount / 111) * 0.83;
   const bar = $('loading-bar'), txt = $('loading-text');
   if (bar) bar.style.width = `${Math.round(p * 100)}%`;
-  if (txt && modelCount % 8 < 2) txt.textContent = `Shehar saj raha hai… (${modelCount} models)`;
+  if (txt && modelCount % 4 < 1) txt.textContent = `Shehar saj raha hai… (${Math.min(modelCount, 111)}/111 models)`;
 });
 
 function wireEvents() {

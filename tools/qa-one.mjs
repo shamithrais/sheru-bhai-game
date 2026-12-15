@@ -12,6 +12,7 @@ await page.setViewport({ width: 1280, height: 800 });
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
 const BASE = process.env.QA_BASE || 'http://localhost:5173';
+const _t0 = Date.now();
 await page.goto(`${BASE}/?play=1&quality=${quality}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await page.waitForFunction(() => window.__gameReady === true, { timeout: 420000, polling: 1000 });
 await page.evaluate((x, z) => {
@@ -23,5 +24,5 @@ await page.evaluate((x, z) => {
 await new Promise((r) => setTimeout(r, 1200));
 await page.screenshot({ path: `qa-shots/${name}.png` });
 const info = await page.evaluate(() => { const c = window.__game; const gl = c.renderer.getContext(); return { tris: c.renderer.info.render.triangles, calls: c.renderer.info.render.calls, lost: gl.isContextLost() }; });
-console.log('shot', name, JSON.stringify(info), 'pageerrors:', errs.slice(0, 3));
+console.log('shot', name, JSON.stringify(info), 'loadMs:', Date.now() - _t0, 'pageerrors:', errs.slice(0, 3));
 await browser.close();
