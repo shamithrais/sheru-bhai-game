@@ -90,7 +90,9 @@ function setShadowMapSize(sun, size) {
  * @param {number} dt seconds since last frame
  * @param {number} [t] elapsed seconds (for the gentle sway); falls back to an internal clock
  */
-export function updateEnvironment(dt = 0, t) {
+const SUN_DIR = new THREE.Vector3(-70, 95, -45).normalize();
+
+export function updateEnvironment(dt = 0, t, focusPos) {
   if (!_dust || !_dustPos || !_dustVel) return;
   const step = Math.min(Math.max(dt, 0), 0.05); // clamp tab-switch spikes
   _envTime += step;
@@ -108,6 +110,15 @@ export function updateEnvironment(dt = 0, t) {
     pos[i3] = x; pos[i3 + 1] = y; pos[i3 + 2] = z;
   }
   _dust.geometry.attributes.position.needsUpdate = true;
+
+  // v2: shadow camera follows the player (snapped to a 4m grid to avoid shimmer).
+  if (_sun && focusPos && Number.isFinite(focusPos.x) && Number.isFinite(focusPos.z)) {
+    const gx = Math.round(focusPos.x / 4) * 4;
+    const gz = Math.round(focusPos.z / 4) * 4;
+    _sun.position.set(gx + SUN_DIR.x * 140, SUN_DIR.y * 140, gz + SUN_DIR.z * 140);
+    _sun.target.position.set(gx, 0, gz);
+    _sun.target.updateMatrixWorld();
+  }
 }
 
 /**
@@ -151,10 +162,10 @@ export function initEnvironment(ctx) {
   sun.name = 'sun';
   sun.position.set(-70, 95, -45);
   sun.castShadow = true;
-  sun.shadow.camera.left = -95;
-  sun.shadow.camera.right = 95;
-  sun.shadow.camera.top = 95;
-  sun.shadow.camera.bottom = -95;
+  sun.shadow.camera.left = -70;
+  sun.shadow.camera.right = 70;
+  sun.shadow.camera.top = 70;
+  sun.shadow.camera.bottom = -70;
   sun.shadow.camera.near = 10;
   sun.shadow.camera.far = 320;
   sun.shadow.mapSize.set(2048, 2048);
@@ -223,7 +234,7 @@ export function applyQuality(ctx, q) {
       if (sun) sun.castShadow = false;
       if (fog) fog.far = 190;
     } else if (quality === 'medium') {
-      renderer?.setPixelRatio(Math.min(dpr, 1.5));
+      renderer?.setPixelRatio(Math.min(dpr, 1.25));
       if (sun) {
         sun.castShadow = true;
         setShadowMapSize(sun, 1024);

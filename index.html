@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦁</text></svg>" />
 <title>Sheru Bhai: Bhaukaal Nagar</title>
 </head>
 <body>
@@ -12,6 +13,8 @@
 <div id="hud" class="hidden">
   <div id="hud-top-left">
     <div id="hud-money">₹20</div>
+    <div id="hud-level">⭐ Lv 1</div>
+    <div id="hud-samosas">🍬 0/15</div>
     <div id="hud-hp-wrap"><div id="hud-hp-bar"></div><span id="hud-hp-label">❤️ 100</span></div>
     <div id="hud-bhaukaal-wrap"><div id="hud-bhaukaal-bar"></div><span id="hud-bhaukaal-label">BHAUKAAL</span></div>
   </div>
@@ -20,6 +23,8 @@
   <div id="hud-buttons">
     <button id="btn-shot" title="Screenshot meme">📸</button>
     <button id="btn-clip" title="Record 10s clip">🎬</button>
+    <button id="btn-help" title="Help (F1)">❓</button>
+    <button id="btn-pause" title="Pause (Esc)">⏸</button>
     <button id="btn-mute" title="Mute (M)">🔊</button>
   </div>
   <div id="interact-prompt" class="hidden">Press E</div>
@@ -29,6 +34,62 @@
 <div id="toast" class="hidden"><div id="toast-title"></div><div id="toast-sub"></div></div>
 <div id="caption-flash" class="hidden"></div>
 <div id="bhaukaal-vignette" class="hidden"></div>
+
+<!-- First-run tutorial hint (main.js drives steps; hud.js shows/hides) -->
+<div id="tutorial-box" class="hidden">
+  <span id="tutorial-text"></span>
+  <button id="tutorial-skip" title="Tutorial skip karo">✕</button>
+</div>
+
+<!-- Mission complete card (hud.js, on 'mission-complete-card'; persistent until a button is clicked) -->
+<div id="complete-card" class="hidden">
+  <div id="complete-title">Mission Complete!</div>
+  <div id="complete-stars">★★★</div>
+  <div id="complete-rewards"></div>
+  <div id="complete-next-title" class="hidden"></div>
+  <div id="complete-btns">
+    <button id="btn-next-mission">Agla Mission ▶</button>
+    <button id="btn-complete-replay">🔁 Dobara</button>
+    <button id="btn-complete-menu">🏠 Menu</button>
+  </div>
+</div>
+
+<!-- Help overlay (F1 / ❓ button) -->
+<div id="help-overlay" class="hidden">
+  <div class="overlay-card">
+    <div class="overlay-head">❓ Kaise Khele <button id="help-close">✕</button></div>
+    <div class="help-grid">
+      <span><b>W A S D</b></span><span>Chalna / gaadi chalana</span>
+      <span><b>Mouse drag</b></span><span>Camera ghumao (wheel = zoom)</span>
+      <span><b>Click / F</b></span><span>Mukka maaro 👊</span>
+      <span><b>Space</b></span><span>Koodo (jump)</span>
+      <span><b>Shift</b></span><span>Tez daudo (sprint)</span>
+      <span><b>E</b></span><span>Baat karo / gaadi me baitho / utro</span>
+      <span><b>Q</b></span><span>Gabbar 🐐 ram!</span>
+      <span><b>H</b></span><span>Honk 📣 (gaiyon ke liye best!)</span>
+      <span><b>Tab</b></span><span>SheruPhone 📱 (map, missions, settings)</span>
+      <span><b>Esc / P</b></span><span>Pause menu</span>
+      <span><b>M</b></span><span>Mute</span>
+    </div>
+    <p class="overlay-tip">💡 Peela star ⭐ minimap pe target dikhata hai. Bhaukaal full = slow-mo power! Level badhao, perks pao.</p>
+  </div>
+</div>
+
+<!-- Pause overlay (Esc/P) -->
+<div id="pause-overlay" class="hidden">
+  <div class="overlay-card">
+    <div class="overlay-head">⏸ Ruka Hua Scene <button id="pause-close">✕</button></div>
+    <div class="pause-btns">
+      <button id="btn-resume">▶ Wapas Khelna</button>
+      <button id="btn-pause-retry">🔁 Mission Dobara (checkpoint)</button>
+      <button id="btn-pause-lang">🌐 Language: Hinglish</button>
+      <button id="btn-pause-quality">🎨 Quality: High</button>
+      <button id="btn-pause-mute">🔊 Sound on</button>
+      <button id="btn-pause-help">❓ Help</button>
+      <button id="btn-pause-quit" class="danger">🚪 Menu Pe Jao</button>
+    </div>
+  </div>
+</div>
 
 <!-- Dialogue (owned by src/ui/dialogue.js) -->
 <div id="dialogue-box" class="hidden">
@@ -43,6 +104,8 @@
   <div id="phone-head">📱 SheruPhone <button id="phone-close">✕</button></div>
   <canvas id="phone-map" width="300" height="300"></canvas>
   <div id="phone-missions"></div>
+  <div id="phone-jobs-head">💼 Sheru ke Kaam (repeatable)</div>
+  <div id="phone-jobs"></div>
   <div id="phone-settings">
     <button id="btn-lang">Language: Hinglish</button>
     <button id="btn-quality">Quality: High</button>
@@ -79,7 +142,12 @@
     <p id="menu-tagline">"Sheru Bhai ka Bullet chori ho gaya. Ab poora shehar jalega… pehle chai pi lete hain."</p>
     <div id="loading-wrap"><div id="loading-bar"></div></div>
     <div id="loading-text">Chai bana raha hai…</div>
-    <button id="btn-play" disabled>Scene Banega! ▶</button>
+    <div id="menu-save-info"></div>
+    <div id="menu-btns">
+      <button id="btn-play" disabled>Scene Banega! ▶</button>
+      <button id="btn-continue" class="hidden">▶ Continue</button>
+      <button id="btn-newgame" class="hidden">🔄 New Game</button>
+    </div>
     <div id="menu-controls">
       WASD move · Mouse drag camera · Click/F punch · Q Gabbar 🐐 · E enter/talk · H honk 📣 · Space jump · Shift sprint · Tab phone 📱 · M mute
     </div>
@@ -92,9 +160,14 @@
 
 <div id="chapter-end" class="hidden">
   <h1>🎬 CHAPTER 1 COMPLETE!</h1>
-  <p>Chai tapri bachi. Basanti wapas. Tiger… cockroach se dara.</p>
+  <p>Chai tapri bachi. Basanti wapas. Tiger… cockroach se dara. Pappu Pandit ki shaadi bhi bach gayi!</p>
+  <p id="chapter-stars">⭐ 0/18 stars</p>
   <p class="teaser">Coming soon: <b>Sheru Bhai 2: Mumbai Mein Scene</b> 🦁</p>
-  <button id="btn-freeroam">Free Roam — Shehar Ghumo</button>
+  <div id="chapter-btns">
+    <button id="btn-freeroam">Free Roam — Shehar Ghumo</button>
+    <button id="btn-chapter-replay">🔁 Replay Mission 6</button>
+    <button id="btn-chapter-menu">🏠 Menu</button>
+  </div>
 </div>
 
 <script type="module" src="/src/main.js"></script>

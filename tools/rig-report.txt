@@ -1,0 +1,48 @@
+﻿OK chibi_indian_child.glb | rigged-from-scratch | verts=18023 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.027 shin=-0.010 shift=0.033 head=0.033
+OK free_fire_character_in_indian_look.glb | rigged-from-scratch | verts=5716 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.004 shin=-0.061 shift=0.064 head=-0.007
+OK indian_character_named_sanjay_t_pose_with_rigged.glb | clips-added | verts=14424 | faceYaw=-180deg | fwd=[0.0, 0.0, -1.0] toe=-0.410 shin=-0.080 shift=0.235 head=0.232 bones=footL:LeftFoot_1, footR:RightFoot_5, forearmL:LeftForeArm_26, forearmR:RightForeArm_45, handL:LeftHand_25, handR:RightHand_44, head:Head_8, hips:Hips_51, neck:Neck_9, shinL:LeftLeg_2, shinR:RightLeg_6, spine:Spine_50, thighL:LeftUpLeg_3, thighR:RightUpLeg_7
+OK indian_farmer.glb | rigged-from-scratch | verts=132086 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.013 shin=0.088 shift=0.000 head=-0.010
+OK indian_male_character.glb | clips-added | verts=32315 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=-0.060 shin=-0.036 shift=0.081 head=0.091 bones=footL:ORG-foot_L_7, footR:ORG-foot_R_20, handL:ORG-hand_L_29, handR:ORG-hand_R_158, head:ORG-head_449, hips:hips_439, neck:ORG-neck_450, shinL:ORG-calf_L_10, shinR:ORG-calf_R_23, spine:MCH-spine01_445, thighL:ORG-thigh_L_12, thighR:ORG-thigh_R_25, upperarmL:ORG-upperarm_L_34, upperarmR:ORG-upperarm_R_163
+OK indian_male_metaverse_avatar_in_formal_dress.glb | clips-added | verts=7585 | faceYaw=-180deg | fwd=[0.0, 0.0, -1.0] toe=-0.632 shin=-0.443 shift=-0.203 head=0.369 bones=footL:LeftFoot_58, footR:RightFoot_63, forearmL:LeftForeArm_26, forearmR:RightForeArm_50, handL:LeftHand_25, handR:RightHand_49, head:Head_3, hips:Hips_66, neck:Neck_4, shinL:LeftLeg_59, shinR:RightLeg_64, spine:Spine_55, thighL:LeftUpLeg_60, thighR:RightUpLeg_65
+OK indian_man_in_dhoti.glb | clips-added | verts=20865 | faceYaw=-180deg | fwd=[0.0, 0.0, -1.0] toe=-0.030 shin=-0.000 shift=-0.327 head=-0.226 bones=footL:LeftFoot_059, footR:RightFoot_064, forearmL:LeftForeArm_012, forearmR:RightForeArm_036, handL:LeftHand_013, handR:RightHand_037, head:Head_06, hips:Hips_01, neck:Neck_05, shinL:LeftLeg_058, shinR:RightLeg_063, spine:Spine_02, thighL:LeftUpLeg_057, thighR:RightUpLeg_062
+OK indian_man_rich.glb | rigged-from-scratch | verts=26506 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.007 shin=0.005 shift=0.011 head=0.002
+OK indian_old_village_man.glb | rigged-from-scratch | verts=28759 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=-0.001 shin=-0.016 shift=0.030 head=0.041
+OK indian_police_man.glb | clips-added | verts=68160 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=-0.001 shin=0.002 shift=0.001 head=-0.001 bones=footL:CC_Base_L_Foot_00, footR:CC_Base_R_Foot_021, forearmL:CC_Base_L_Forearm_053, forearmR:CC_Base_R_Forearm_081, handL:CC_Base_L_Hand_057, handR:CC_Base_R_Hand_085, head:CC_Base_Head_038, hips:CC_Base_Hip_02, shinL:CC_Base_L_Calf_05, shinR:CC_Base_R_Calf_019, spine:CC_Base_Spine01_034, thighL:CC_Base_L_Thigh_04, thighR:CC_Base_R_Thigh_018, upperarmL:CC_Base_L_Upperarm_052, upperarmR:CC_Base_R_Upperarm_080
+OK indian_police_officer.glb | rigged-from-scratch | verts=54007 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.007 shin=-0.007 shift=0.011 head=0.012
+OK indian_theft_auto_character.glb | clips-added | verts=9762 | faceYaw=90deg | fwd=[-1.0, 0.0, 0.0] toe=0.000 shin=0.000 shift=-0.002 head=0.000 bones=footL:CC_Base_L_Foot_00, footR:CC_Base_R_Foot_010, forearmL:CC_Base_L_Forearm_017, forearmR:CC_Base_R_Forearm_038, handL:CC_Base_L_Hand_018, handR:CC_Base_R_Hand_039, head:CC_Base_Head_035, hips:CC_Base_Hip_02, shinL:CC_Base_L_Calf_05, shinR:CC_Base_R_Calf_09, spine:CC_Base_Spine01_013, thighL:CC_Base_L_Thigh_04, thighR:CC_Base_R_Thigh_08, upperarmL:CC_Base_L_Upperarm_016, upperarmR:CC_Base_R_Upperarm_037
+OK indian_village_character_3d_model_green.glb | rigged-from-scratch | verts=27682 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.062 shin=0.059 shift=0.026 head=-0.007
+OK indian_village_man_character_3d_model (1).glb | rigged-from-scratch | verts=23965 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.036 shin=0.033 shift=0.037 head=-0.012
+OK indian_village_man_character_3d_model (3).glb | rigged-from-scratch | verts=27800 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.026 shin=0.022 shift=0.015 head=-0.023
+OK indian_village_man_character_3d_model (4).glb | rigged-from-scratch | verts=26501 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.007 shin=0.006 shift=0.018 head=-0.035
+OK indian_village_man_character_3d_model.glb | rigged-from-scratch | verts=24318 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.009 shin=0.015 shift=0.017 head=-0.008
+OK rudra_cartoon_indian_character..glb | rigged-from-scratch | verts=29401 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=21.475 shin=21.475 shift=13.263 head=-5.972
+OK semi_cartoon_-_indian_human_3d_character.glb | rigged-from-scratch | verts=42403 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.091 shin=0.085 shift=0.075 head=-0.110
+OK sheru_bhai.glb | rigged-from-scratch | verts=25011 | faceYaw=-90deg | fwd=[1.0, 0.0, 0.0] toe=0.080 shin=0.059 shift=0.052 head=0.002
+OK armored_horse.glb | rigged-from-scratch | verts=22743 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=-0.000 shin=0.000 shift=0.002 head=0.000
+OK aurochs.glb | rigged-from-scratch | verts=45598 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=-0.001 shin=-0.000 shift=0.009 head=0.000
+OK goat.glb | rigged-from-scratch | verts=28554 | faceYaw=-0deg | fwd=[0.0, 0.0, 1.0] toe=0.049 shin=0.049 shift=-0.010 head=0.000
+
+=== summary ===
+('chibi_indian_child.glb', 'rigged-from-scratch', -0.0)
+('free_fire_character_in_indian_look.glb', 'rigged-from-scratch', -0.0)
+('indian_character_named_sanjay_t_pose_with_rigged.glb', 'clips-added', -180.0)
+('indian_farmer.glb', 'rigged-from-scratch', -0.0)
+('indian_male_character.glb', 'clips-added', -0.0)
+('indian_male_metaverse_avatar_in_formal_dress.glb', 'clips-added', -180.0)
+('indian_man_in_dhoti.glb', 'clips-added', -180.0)
+('indian_man_rich.glb', 'rigged-from-scratch', -0.0)
+('indian_old_village_man.glb', 'rigged-from-scratch', -0.0)
+('indian_police_man.glb', 'clips-added', -0.0)
+('indian_police_officer.glb', 'rigged-from-scratch', -0.0)
+('indian_theft_auto_character.glb', 'clips-added', 90.0)
+('indian_village_character_3d_model_green.glb', 'rigged-from-scratch', -0.0)
+('indian_village_man_character_3d_model (1).glb', 'rigged-from-scratch', -0.0)
+('indian_village_man_character_3d_model (3).glb', 'rigged-from-scratch', -0.0)
+('indian_village_man_character_3d_model (4).glb', 'rigged-from-scratch', -0.0)
+('indian_village_man_character_3d_model.glb', 'rigged-from-scratch', -0.0)
+('rudra_cartoon_indian_character..glb', 'rigged-from-scratch', -0.0)
+('semi_cartoon_-_indian_human_3d_character.glb', 'rigged-from-scratch', -0.0)
+('sheru_bhai.glb', 'rigged-from-scratch', -90.0)
+('armored_horse.glb', 'rigged-from-scratch', -0.0)
+('aurochs.glb', 'rigged-from-scratch', -0.0)
+('goat.glb', 'rigged-from-scratch', -0.0)

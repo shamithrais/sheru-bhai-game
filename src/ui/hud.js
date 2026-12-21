@@ -1,6 +1,6 @@
 // HUD + SheruPhone + touch controls (W8). DOM ids are contractual (index.html) — do not rename.
 // main.js owns game flow; this module only reflects S, emits UI events, and draws maps.
-import { S, on, emit } from '../core/state.js';
+import { S, on, emit, SAMOSA_TOTAL } from '../core/state.js';
 import { Input, queueEdge } from '../core/input.js';
 import { Minimap } from './minimap.js';
 import './hud.css';
@@ -37,6 +37,8 @@ const FALLBACK_MISSIONS = [
   { id: 'm02_chai_delivery', title: 'Chai Delivery Jugaad', district: 'chai_chowk', reward: { money: 300, bhaukaal: 20 }, objectives: [] },
   { id: 'm03_cow_jam', title: 'Cow Jam Chowk', district: 'chai_chowk', reward: { money: 250, bhaukaal: 20 }, objectives: [] },
   { id: 'm04_industrial_brawl', title: 'Fatafat Takraav', district: 'fatafat_industrial', reward: { money: 1000, bhaukaal: 30 }, objectives: [] },
+  { id: 'm05_basanti_express', title: 'Basanti Express', district: 'bhaukaal_nagar', reward: { money: 400, bhaukaal: 25 }, objectives: [] },
+  { id: 'm06_ghat_gang', title: 'Ghat Ki Gang', district: 'ghat', reward: { money: 800, bhaukaal: 30 }, objectives: [] },
 ];
 
 const QUALITY_CYCLE = ['high', 'medium', 'low'];
@@ -160,6 +162,8 @@ export class Hud {
     this.el = {
       hud: $('hud'),
       money: $('hud-money'),
+      level: $('hud-level'),
+      samosas: $('hud-samosas'),
       hpBar: $('hud-hp-bar'),
       hpLabel: $('hud-hp-label'),
       bhaukaalBar: $('hud-bhaukaal-bar'),
@@ -177,7 +181,16 @@ export class Hud {
       vignette: $('bhaukaal-vignette'),
       phonePanel: $('phone-panel'),
       phoneMissions: $('phone-missions'),
+      phoneJobs: $('phone-jobs'),
       phoneTips: $('phone-tips'),
+      tutorialBox: $('tutorial-box'),
+      tutorialText: $('tutorial-text'),
+      completeCard: $('complete-card'),
+      completeTitle: $('complete-title'),
+      completeStars: $('complete-stars'),
+      completeRewards: $('complete-rewards'),
+      helpOverlay: $('help-overlay'),
+      pauseOverlay: $('pause-overlay'),
       failScreen: $('fail-screen'),
       failSub: $('fail-sub'),
       touchUi: $('touch-ui'),
@@ -202,6 +215,12 @@ export class Hud {
     this._lastBhaukaal = null;
     this._lastMissionIdx = null;
     this._lastPhoneRenderKey = '';
+    this._lastLevel = null;
+    this._lastSamosas = null;
+    this._completeTimer = null;
+    this._completeData = null;
+    this._distTimer = 0;
+    this.helpOpen = false;
 
     // Minimaps (small HUD map always; big phone map only while phone is open)
     const pois = this.ctx.pois && Object.keys(this.ctx.pois).length ? this.ctx.pois : undefined;
@@ -275,10 +294,12 @@ export class Hud {
       if (!this.el.failScreen?.classList.contains('hidden')) return;
       this.showFail();
     });
-    on('mission-failed', (text) => {
+    on('mission-failed', () => {
       if (!this.el.failScreen?.classList.contains('hidden')) return;
-      this.showFail(typeof text === 'string' ? text : undefined);
+      this.showFail(); // rotating funny lines; main.js follows with the specific reason text
     });
+    on('mission-complete-card', (data) => this.showComplete(data || {}));
+    on('mute', () => this._syncSettingsLabels());
   }
 
   _bind(id, fn) {
@@ -318,6 +339,75 @@ export class Hud {
       this.hideFail();
       emit('respawn');
     });
+    // Mission-complete card buttons (persistent until clicked; main drives the flow)
+    this._bind('btn-next-mission', () => {
+      this.hideComplete();
+      emit('complete-next');
+    });
+    this._bind('btn-complete-replay', () => {
+      const d = this._completeData || {};
+      const idx = Number.isFinite(d.missionIdx) ? d.missionIdx : (S.missionIdx || 0);
+      this.hideComplete();
+      emit('replay-mission', idx);
+    });
+    this._bind('btn-complete-menu', () => {
+      this.hideComplete();
+      emit('quit-to-menu');
+    });
+    // Help / pause / tutorial (v3)
+    this._bind('btn-help', () => this.toggleHelp());
+    this._bind('btn-pause', () => this.togglePause());
+    this._bind('help-close', () => this.toggleHelp(false));
+    this._bind('pause-close', () => this.togglePause(false));
+    this._bind('btn-resume', () => this.togglePause(false));
+    this._bind('btn-pause-help', () => { this.togglePause(false); this.toggleHelp(true); });
+    this._bind('btn-pause-retry', () => { this.togglePause(false); emit('mission-retry'); });
+    this._bind('btn-pause-quit', () => { this.togglePause(false); emit('quit-to-menu'); });
+    this._bind('btn-pause-lang', () => { S.lang = S.lang === 'hinglish' ? 'en' : 'hinglish'; this._syncSettingsLabels(); emit('lang', S.lang); });
+    this._bind('btn-pause-quality', () => {
+      const i = QUALITY_CYCLE.indexOf(S.quality);
+      S.quality = QUALITY_CYCLE[(i + 1) % QUALITY_CYCLE.length] || 'high';
+      this._syncSettingsLabels();
+      emit('quality', S.quality);
+    });
+    this._bind('btn-pause-mute', () => {
+      const wasMuted = S.muted;
+      try { this.audio?.toggleMute?.(); } catch { /* audio locked etc. */ }
+      if (S.muted === wasMuted) S.muted = !wasMuted;
+      this._syncSettingsLabels();
+    });
+    this._bind('tutorial-skip', () => { this.hideTutorial(); emit('tutorial-skip'); });
+    // Phone list delegation: replay buttons + job buttons
+    if (this.el.phoneMissions) {
+      this.el.phoneMissions.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('.pm-replay');
+        if (!btn) return;
+        const idx = Number(btn.dataset.idx);
+        if (Number.isFinite(idx)) { this.closePhone(); emit('replay-mission', idx); }
+      });
+    }
+    if (this.el.phoneJobs) {
+      this.el.phoneJobs.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('.phone-job');
+        if (!btn || btn.disabled) return;
+        this.closePhone();
+        emit('start-job', btn.dataset.job);
+      });
+    }
+    // Esc/P pause, H help (ignored while typing nowhere—in this game there are no inputs)
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        const inGame = S.mode === 'playing' || S.mode === 'driving' || S.mode === 'dialogue';
+        if (e.code === 'Escape' || e.code === 'KeyP') {
+          if (this.helpOpen) { this.toggleHelp(false); return; }
+          if (inGame || S.paused) this.togglePause();
+        } else if (e.code === 'F1' && inGame && !S.paused) {
+          e.preventDefault(); // F1 = Help; H is reserved for the horn (cow jam!)
+          this.toggleHelp();
+        }
+      });
+    }
   }
 
   _syncMuteLabel(force = false) {
@@ -335,7 +425,97 @@ export class Hud {
       const q = String(S.quality || 'high');
       this.el.btnQuality.textContent = `Quality: ${q.charAt(0).toUpperCase()}${q.slice(1)}`;
     }
+    const pLang = $('btn-pause-lang');
+    if (pLang) pLang.textContent = `🌐 Language: ${S.lang === 'hinglish' ? 'Hinglish' : 'English'}`;
+    const pQ = $('btn-pause-quality');
+    if (pQ) {
+      const q = String(S.quality || 'high');
+      pQ.textContent = `🎨 Quality: ${q.charAt(0).toUpperCase()}${q.slice(1)}`;
+    }
+    const pMute = $('btn-pause-mute');
+    if (pMute) pMute.textContent = S.muted ? '🔇 Sound off' : '🔊 Sound on';
     this._syncMuteLabel();
+  }
+
+  // ---------- Help / pause / tutorial / mission-complete card (v3) ----------
+  toggleHelp(force) {
+    const next = force !== undefined ? !!force : !this.helpOpen;
+    this.helpOpen = next;
+    this.el.helpOverlay?.classList.toggle('hidden', !next);
+    if (next) { try { document.exitPointerLock?.(); } catch { /* noop */ } }
+  }
+
+  togglePause(force) {
+    const next = force !== undefined ? !!force : !S.paused;
+    S.paused = next;
+    this.el.pauseOverlay?.classList.toggle('hidden', !next);
+    if (next) {
+      this._syncSettingsLabels();
+      try { document.exitPointerLock?.(); } catch { /* noop */ }
+    }
+    return next;
+  }
+
+  showTutorial(text) {
+    if (!this.el.tutorialBox) return;
+    if (this.el.tutorialText) this.el.tutorialText.textContent = text || '';
+    this.el.tutorialBox.classList.remove('hidden');
+  }
+
+  hideTutorial() {
+    this.el.tutorialBox?.classList.add('hidden');
+  }
+
+  /**
+   * Persistent mission-complete card (main shows it after the outro dialogue).
+   * data: {mission, missionIdx, nextIdx, total, isLast, replay, stars, money, bhaukaal, nextTitle}
+   */
+  showComplete(data = {}) {
+    const card = this.el.completeCard;
+    if (!card) return;
+    this._completeData = data || {};
+    const mission = data.mission || {};
+    const stars = Math.max(0, Math.min(3, Number(data.stars) || 0));
+    const replay = !!data.replay;
+    if (this.el.completeTitle) {
+      this.el.completeTitle.textContent = replay ? 'Replay Complete!' : 'Mission Complete!';
+    }
+    if (this.el.completeStars) {
+      this.el.completeStars.innerHTML =
+        '★'.repeat(stars) + `<span class="dim">${'★'.repeat(3 - stars)}</span>`;
+    }
+    if (this.el.completeRewards) {
+      const bits = [];
+      if (data.money) bits.push(`+₹${data.money}`);
+      if (data.bhaukaal) bits.push(`+${data.bhaukaal} Bhaukaal`);
+      if (mission.title) bits.push(mission.title);
+      this.el.completeRewards.textContent = bits.filter(Boolean).join(' · ');
+    }
+    const nextEl = $('complete-next-title');
+    if (nextEl) {
+      let line = '';
+      if (replay) line = data.isLast ? '🏆 Chapter complete — ab Free Roam ya naya scene!' : 'Wapas apni story mission pe!';
+      else if (data.isLast) line = '🏆 Saari 6 missions poori — Chapter Complete dekho!';
+      else if (data.nextTitle) line = `Agla: Mission ${(data.nextIdx || 0) + 1}/${data.total || 6} — ${data.nextTitle}`;
+      nextEl.textContent = line;
+      nextEl.classList.toggle('hidden', !line);
+    }
+    const nextBtn = $('btn-next-mission');
+    if (nextBtn) {
+      nextBtn.textContent = data.isLast ? '🏆 Chapter Complete ▶' : replay ? '▶ Wapas' : 'Agla Mission ▶';
+    }
+    const replayBtn = $('btn-complete-replay');
+    if (replayBtn) replayBtn.classList.toggle('hidden', replay);
+    card.classList.remove('hidden');
+    clearTimeout(this._completeTimer);
+    this._completeTimer = null;
+  }
+
+  hideComplete() {
+    clearTimeout(this._completeTimer);
+    this._completeTimer = null;
+    this._completeData = null;
+    this.el.completeCard?.classList.add('hidden');
   }
 
   // ---------- Per-frame refresh (called by main every frame) ----------
@@ -345,6 +525,28 @@ export class Hud {
     if (this.el.money && S.money !== this._lastMoney) {
       this._lastMoney = S.money;
       this.el.money.textContent = `₹${S.money}`;
+    }
+
+    if (this.el.level && S.level !== this._lastLevel) {
+      const was = this._lastLevel;
+      this._lastLevel = S.level;
+      this.el.level.textContent = `⭐ Lv ${S.level}`;
+      if (was !== null && S.level > was) {
+        this.el.level.classList.remove('pop');
+        void this.el.level.offsetWidth;
+        this.el.level.classList.add('pop');
+      }
+    }
+    if (this.el.samosas && S.samosas !== this._lastSamosas) {
+      this._lastSamosas = S.samosas;
+      this.el.samosas.textContent = `🍬 ${S.samosas}/${SAMOSA_TOTAL}`;
+    }
+
+    // Objective distance + direction arrow (~6 Hz, into the objective sub-line)
+    this._distTimer += step;
+    if (this._distTimer >= 0.16) {
+      this._distTimer = 0;
+      this._updateObjectiveDistance();
     }
 
     const hp = clamp01(S.hp);
@@ -376,8 +578,10 @@ export class Hud {
       }
     }
 
-    // Phone toggle (Tab edge)
-    if (Input.pressedPhone) this.togglePhone();
+    // Phone toggle (Tab edge) — only during actual gameplay (not menus/cards/fail)
+    if (Input.pressedPhone && (S.mode === 'playing' || S.mode === 'driving' || S.mode === 'dialogue')) {
+      this.togglePhone();
+    }
 
     // Mission timer countdown
     if (this.timerActive && this.timerRemaining !== null && step > 0) {
@@ -397,11 +601,40 @@ export class Hud {
       this.el.touchUi.classList.toggle('hidden', S.mode === 'menu');
     }
 
-    // Keep phone mission list fresh when progress/money changes while open
-    if (this.phoneOpen && (S.missionIdx !== this._lastMissionIdx)) {
+    // Keep phone mission list fresh when progress changes while open (key-guarded inside)
+    if (this.phoneOpen) {
       this.renderPhoneMissions();
     }
     this._syncMuteLabel();
+  }
+
+  /** Distance + arrow to the current objective target, in the objective sub-line. */
+  _updateObjectiveDistance() {
+    const sub = this.el.objectiveSub;
+    if (!sub) return;
+    let target = null;
+    let player = null;
+    try { target = this.ctx.missions?.getTargetPos?.() || null; } catch { target = null; }
+    try { player = this.ctx.getPlayerPos?.() || null; } catch { player = null; }
+    if (!target || !player || !Number.isFinite(target.x) || !Number.isFinite(player.x)) {
+      if (sub.dataset.hudOwned === '1') { sub.textContent = ''; sub.dataset.hudOwned = ''; }
+      return;
+    }
+    const dx = target.x - player.x;
+    const dz = target.z - player.z;
+    const dist = Math.hypot(dx, dz);
+    let arrow = '➤';
+    const heading = this.ctx.player?.heading;
+    if (Number.isFinite(heading)) {
+      // controller forward = (-sinYaw, -cosYaw): yaw of a direction (fx,fz) is atan2(-fx,-fz)
+      const targetYaw = Math.atan2(-dx, -dz);
+      let rel = targetYaw - heading;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      arrow = `<span id="obj-arrow" style="transform:rotate(${(rel * 180) / Math.PI - 90}deg)">${arrow}</span>`;
+    }
+    sub.innerHTML = `📍 ${arrow} ${Math.round(dist)}m`;
+    sub.dataset.hudOwned = '1';
   }
 
   // ---------- Objective / timer ----------
@@ -556,7 +789,8 @@ export class Hud {
   renderPhoneMissions(force = false) {
     const box = this.el.phoneMissions;
     if (!box) return;
-    const key = `${S.missionIdx}|${S.money}|${S.samosas}|${this.missionsData ? this.missionsData.length : 0}`;
+    const starsKey = Object.values(S.flags?.stars || {}).join(',');
+    const key = `${S.missionIdx}|${S.money}|${S.samosas}|${starsKey}|${this.missionsData ? this.missionsData.length : 0}`;
     if (!force && key === this._lastPhoneRenderKey) return;
     this._lastPhoneRenderKey = key;
     this._lastMissionIdx = S.missionIdx;
@@ -576,25 +810,73 @@ export class Hud {
       return;
     }
 
+    const starsMap = S.flags?.stars || {};
     list.forEach((m, i) => {
+      const id = m?.id || '';
+      const stars = Math.max(0, Math.min(3, Number(starsMap[id]) || 0));
+      const done = i < S.missionIdx || stars > 0;
       const row = document.createElement('div');
-      row.className = 'phone-mission' + (i < S.missionIdx ? ' done' : i === S.missionIdx ? ' current' : '');
+      row.className = 'phone-mission' + (done ? ' done' : i === S.missionIdx ? ' current' : '');
       const main = document.createElement('div');
       const title = document.createElement('div');
       title.className = 'pm-title';
-      title.textContent = m?.title || m?.id || `Mission ${i + 1}`;
+      title.textContent = m?.title || id || `Mission ${i + 1}`;
       const sub = document.createElement('div');
       sub.className = 'pm-sub';
       const reward = m?.reward?.money ? `₹${m.reward.money}` : '';
       const objCount = Array.isArray(m?.objectives) && m.objectives.length ? `${m.objectives.length} steps` : '';
       sub.textContent = [m?.district, objCount, reward].filter(Boolean).join(' · ');
       main.append(title, sub);
+      if (stars > 0) {
+        const st = document.createElement('div');
+        st.className = 'pm-stars';
+        st.innerHTML = '★'.repeat(stars) + `<span class="dim">${'★'.repeat(3 - stars)}</span>`;
+        main.appendChild(st);
+      }
+      row.appendChild(main);
+      if (done) {
+        const replay = document.createElement('button');
+        replay.type = 'button';
+        replay.className = 'pm-replay';
+        replay.dataset.idx = String(i);
+        replay.textContent = '▶ Dobara';
+        replay.title = 'Mission dobara khelo (stars behtar karo)';
+        row.appendChild(replay);
+      }
       const status = document.createElement('div');
       status.className = 'pm-status';
-      status.textContent = i < S.missionIdx ? '✅' : i === S.missionIdx ? '🎯' : '🔒';
-      row.append(main, status);
+      status.textContent = done ? '✅' : i === S.missionIdx ? '🎯' : '🔒';
+      row.appendChild(status);
       box.appendChild(row);
     });
+
+    this.renderPhoneJobs();
+  }
+
+  /** Repeatable free-roam jobs (missions.startJob). Locked while a story mission runs. */
+  renderPhoneJobs() {
+    const box = this.el.phoneJobs;
+    if (!box) return;
+    const busy = !!(this.ctx.missions?.current || this.ctx.missions?.job);
+    box.textContent = '';
+    const jobs = [
+      { type: 'delivery', label: '☕ Chai Delivery — tapri se dukaan tak', reward: '₹150' },
+      { type: 'cows', label: '🐄 Cow Jam Khatam Karo', reward: '₹200' },
+    ];
+    for (const j of jobs) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'phone-job';
+      b.dataset.job = j.type;
+      b.disabled = busy;
+      const lb = document.createElement('span');
+      lb.textContent = j.label;
+      const rw = document.createElement('span');
+      rw.className = 'pj-reward';
+      rw.textContent = j.reward;
+      b.append(lb, rw);
+      box.appendChild(b);
+    }
   }
 
   // ---------- Minimaps ----------

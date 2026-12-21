@@ -109,7 +109,6 @@ export const ASSET_SPECS = {
  "02-characters/indian_old_village_man.glb": {
   "mode": "height",
   "size": 1.75,
-  "rx": 90,
   "cat": "02-characters"
  },
  "02-characters/indian_police_man.glb": {

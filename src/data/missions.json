@@ -5,15 +5,17 @@
     "district": "chai_chowk",
     "intro": "d_m01_intro",
     "objectives": [
-      { "type": "goto", "poi": "tapri", "r": 3, "text": "Tapri par jao — Chintu wait kar raha hai" },
+      { "type": "goto", "poi": "tapri", "r": 3.5, "text": "Tapri jao — Chintu wait kar raha hai" },
       { "type": "talk", "poi": "chintu", "dialogue": "d_m01_chintu" },
-      { "type": "goto", "poi": "clue_salon", "r": 3, "text": "Gold toothpick clue: Salon dekho" },
-      { "type": "goto", "poi": "clue_paan", "r": 3, "text": "Clue 2: Paan ki dukaan" },
-      { "type": "goto", "poi": "clue_police", "r": 3, "text": "Clue 3: Police chowki (samosa ready rakhna)" },
-      { "type": "chase", "vehicle": "thiefAuto", "catchR": 3.2, "text": "Chor auto ke peeche bhago — pakdo use!" },
+      { "type": "goto", "poi": "clue_salon", "r": 3.5, "text": "Clue 1: NE salon sign tak jao" },
+      { "type": "goto", "poi": "clue_paan", "r": 3.5, "text": "Clue 2: Paan dukaan par jao" },
+      { "type": "goto", "poi": "clue_police", "r": 3.5, "text": "Clue 3: Police chowki — samosa ready rakho!" },
+      { "type": "chase", "vehicle": "thiefAuto", "catchR": 4.6, "text": "Chor auto ring road pe hai — Shift sprint se pakdo!" },
+      { "type": "goto", "poi": "tapri", "r": 3.5, "text": "Wapas tapri — Chintu ko sach batao!" },
       { "type": "talk", "poi": "chintu", "dialogue": "d_m01_caught" }
     ],
-    "reward": { "money": 200, "bhaukaal": 15 }
+    "reward": { "money": 200, "bhaukaal": 15 },
+    "outro": "d_m01_outro"
   },
   {
     "id": "m02_chai_delivery",
@@ -21,9 +23,10 @@
     "district": "chai_chowk",
     "intro": "d_mummy_call",
     "objectives": [
-      { "type": "deliver", "pois": ["delivery_kirana", "delivery_bhelpuri", "clue_paan"], "time": 90, "text": "3 dukaanon par chai pahunchao — jaldi!" }
+      { "type": "deliver", "pois": ["delivery_kirana", "delivery_bhelpuri", "clue_paan"], "time": 120, "text": "Chai pahunchao: 3 dukaanen, 120 second!" }
     ],
-    "reward": { "money": 300, "bhaukaal": 20 }
+    "reward": { "money": 300, "bhaukaal": 20 },
+    "outro": "d_m02_outro"
   },
   {
     "id": "m03_cow_jam",
@@ -31,10 +34,11 @@
     "district": "chai_chowk",
     "intro": "d_m03_intro",
     "objectives": [
-      { "type": "clearCows", "n": 3, "text": "Cow jam hatao — Honk (H), Gabbar (Q) ya chai trick!" },
-      { "type": "collect", "kind": "laddoo", "n": 5, "text": "5 Golden Laddoo dhundo shehar mein" }
+      { "type": "clearCows", "n": 3, "text": "Cow jam hatao: paas jao, H honk / Q Gabbar / mukka" },
+      { "type": "collect", "kind": "laddoo", "n": 5, "text": "5 Golden Laddoo dhundo — chamak rahe hain!" }
     ],
-    "reward": { "money": 250, "bhaukaal": 20 }
+    "reward": { "money": 250, "bhaukaal": 20 },
+    "outro": "d_m03_outro"
   },
   {
     "id": "m04_industrial_brawl",
@@ -42,11 +46,44 @@
     "district": "fatafat_industrial",
     "intro": "d_m04_intro",
     "objectives": [
-      { "type": "goto", "poi": "warehouse", "r": 3, "text": "Warehouse jao — Tiger ka adda" },
-      { "type": "fight", "count": 3, "text": "Goons ko dhool chatao! (Click/F punch)" },
-      { "type": "boss", "text": "TIGER TANDON ko harao!" }
+      { "type": "goto", "poi": "warehouse", "r": 3.5, "text": "Fatafat warehouse jao — Tiger ka adda" },
+      { "type": "fight", "count": 3, "poi": "warehouse", "text": "Goons se bhidna hai! Punch (Click/F) ya Gabbar (Q)" },
+      { "type": "talk", "poi": "boss_arena", "dialogue": "d_tiger_intro", "text": "Tiger Tandon se takrao — paas jao, E dabao" },
+      { "type": "boss", "poi": "boss_arena", "text": "TIGER ko harao! Dodge karke maar (Click/F, Q)" }
     ],
     "reward": { "money": 1000, "bhaukaal": 30 },
     "outro": "d_m04_outro"
+  },
+  {
+    "id": "m05_basanti_express",
+    "title": "Basanti Express",
+    "district": "bhaukaal_nagar",
+    "intro": "d_m05_intro",
+    "objectives": [
+      {
+        "type": "race",
+        "vehicle": "bike",
+        "time": 120,
+        "r": 7,
+        "points": [[0, 8], [34, 0], [62, 0], [62, 62], [0, 62], [-62, 62], [-62, 0], [-26, 0]],
+        "text": "Basanti (bike) par baitho, phir 8 gates paar karo — 120 second!"
+      }
+    ],
+    "reward": { "money": 400, "bhaukaal": 25 },
+    "outro": "d_m05_outro"
+  },
+  {
+    "id": "m06_ghat_gang",
+    "title": "Ghat Ki Gang",
+    "district": "ghat",
+    "intro": "d_m06_intro",
+    "objectives": [
+      { "type": "goto", "poi": "ghat_chowk", "r": 4.5, "text": "Ghat side jao — shaadi mein hungama hai!" },
+      { "type": "goto", "poi": "wedding_front", "r": 4, "text": "Mandap ke saamne wale raaste se jao — Bunty ke goons wahin hain" },
+      { "type": "fight", "count": 4, "poi": "wedding_front", "triggerR": 7, "text": "Bunty ke 4 goons ko dhool chatao!" },
+      { "type": "talk", "poi": "pandit", "dialogue": "d_m06_pandit", "text": "Pandit ji se baat karo — E dabao" }
+    ],
+    "reward": { "money": 800, "bhaukaal": 30 },
+    "outro": "d_m06_outro"
   }
 ]

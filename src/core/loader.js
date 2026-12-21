@@ -51,24 +51,82 @@ export async function loadModel(rel, onProgress) {
   throw lastErr;
 }
 
+const seenTextures = new Set(); // anisotropy applied once per texture (v2)
+
 export function enableShadows(root) {
   root.traverse((o) => {
-    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    if (o.isMesh) {
+      // Tiny props (<300 tris) don't need to cast: cheaper depth pass (v2).
+      const g2 = o.geometry;
+      const tris = g2?.index ? g2.index.count / 3
+        : (g2?.attributes?.position ? g2.attributes.position.count / 3 : 9999);
+      o.castShadow = tris >= 300;
+      o.receiveShadow = true;
+    }
   });
   return root;
 }
 
 // Normalise a loaded group: scale to target, centre XZ on origin, ground minY=0.
 // Returns footprint in metres (after scaling): {hx, hz, h, w, d}.
-export function normalize(group, mode, size) {
+// PERF (v2): authored extents are cached per (rel, mode, inner rotation) — the
+// precise skin-aware scan runs ONCE per model instead of once per target size.
+// Outlier-trimmed bbox (v2): some asset packs bundle a huge flat backdrop/ground quad
+// (tiny vertex count, far bigger than every other mesh) that blows up the Box3 and
+// makes normalize() shrink the real model to nothing. With trim=true we measure the
+// union of all meshes EXCEPT tiny-vertex outliers >1.5x the median mesh diagonal.
+function trimmedMeasureBox(group) {
+  group.updateMatrixWorld(true);
+  const entries = [];
+  const tmp = new THREE.Vector3();
+  group.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    let box;
+    if (o.isSkinnedMesh) {
+      box = new THREE.Box3().setFromObject(o, true);
+    } else {
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      if (!o.geometry.boundingBox) return;
+      box = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    }
+    if (box.isEmpty()) return;
+    const count = o.geometry.attributes?.position?.count || 0;
+    const diag = box.getSize(tmp).length();
+    entries.push({ box, count, diag });
+  });
+  if (entries.length < 3) return new THREE.Box3().setFromObject(group, true);
+  const diags = entries.map((e) => e.diag).sort((a, b) => a - b);
+  const median = diags[Math.floor(diags.length / 2)] || 0;
+  const out = new THREE.Box3();
+  let kept = 0;
+  for (const e of entries) {
+    if (e.count <= 96 && median > 0 && e.diag > median * 1.5) continue;
+    out.union(e.box); kept++;
+  }
+  if (!kept || out.isEmpty()) return new THREE.Box3().setFromObject(group, true);
+  return out;
+}
+
+const authoredBoxCache = new Map();
+export function normalize(group, mode, size, trim = false) {
   // precise=true: measure SKINNED (rendered) extents via getVertexPosition, not bind-pose geometry.
   // Several Sketchfab rigs (dhoti, bull, bhelpuri) have bone translations ≠ geometry scale;
   // bind-pose bbox made them render ~4x too tall. Precise bbox fixes their scale.
   // MUST update bone matrixWorlds first or skinning samples identity bones (clone is fresh).
-  group.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(group, true);
-  const sz = new THREE.Vector3(); box.getSize(sz);
-  const centre = new THREE.Vector3(); box.getCenter(centre);
+  const inner0 = group.children?.[0];
+  const cacheKey = `${group.name || ''}|${mode}|${inner0?.rotation?.x || 0}|${inner0?.rotation?.z || 0}|${trim ? 't' : 'n'}`;
+  let cached = authoredBoxCache.get(cacheKey);
+  if (!cached) {
+    group.updateMatrixWorld(true);
+    const b = trim ? trimmedMeasureBox(group) : new THREE.Box3().setFromObject(group, true);
+    const s2 = new THREE.Vector3(); b.getSize(s2);
+    const c2 = new THREE.Vector3(); b.getCenter(c2);
+    cached = { size: s2, centre: c2, minY: b.min.y };
+    if (group.name) authoredBoxCache.set(cacheKey, cached);
+  }
+  const sz = cached.size;
+  const centre = cached.centre;
+  const boxMinY = cached.minY;
   if (!isFinite(sz.x + sz.y + sz.z) || (sz.x === 0 && sz.y === 0 && sz.z === 0)) {
     group.userData.footprint = { hx: 0.5, hz: 0.5, h: size, w: 1, d: 1 };
     return group;
@@ -80,10 +138,10 @@ export function normalize(group, mode, size) {
   // NOTE: group.position lives in PARENT space, so it is NOT multiplied by the group's own scale.
   group.position.x += -centre.x * s;
   group.position.z += -centre.z * s;
-  group.position.y += -box.min.y * s;
+  group.position.y += -boxMinY * s;
   // Unscaled authored-space offset for placeModel's bake into the inner (scaled) group:
   // inner.position=off gets multiplied by wrap scale s at render -> world shift = -centre*s. Correct for any s.
-  group.userData._off = { x: -centre.x, y: -box.min.y, z: -centre.z };
+  group.userData._off = { x: -centre.x, y: -boxMinY, z: -centre.z };
   const fp = { hx: (sz.x * s) / 2, hz: (sz.z * s) / 2, h: sz.y * s, w: sz.x * s, d: sz.z * s };
   group.userData.footprint = fp;
   return group;
@@ -125,7 +183,8 @@ export async function placeModel(rel, opts = {}) {
   const rxDeg = opts.rxDeg ?? spec.rx ?? 0;
   const rzDeg = opts.rzDeg ?? spec.rz ?? 0;
   const rotY = THREE.MathUtils.degToRad(opts.rotYDeg || 0);
-  const key = `${rel}|${mode}|${size}|${rxDeg}|${rzDeg}`;
+  const trim = !!opts.trim;
+  const key = `${rel}|${mode}|${size}|${rxDeg}|${rzDeg}|${trim ? 't' : 'n'}`;
 
   let entry = templateCache.get(key);
   if (!entry) {
@@ -149,12 +208,26 @@ export async function placeModel(rel, opts = {}) {
       if (rxDeg) inner.rotation.x = THREE.MathUtils.degToRad(rxDeg);
       if (rzDeg) inner.rotation.z = THREE.MathUtils.degToRad(rzDeg);
       wrap.add(inner);
-      normalize(wrap, mode, size);
+      normalize(wrap, mode, size, trim);
       // Bake the (unscaled) centring/grounding offset into inner; wrap scale applies it correctly.
       const off = wrap.userData._off || { x: 0, y: 0, z: 0 };
       inner.position.set(off.x, off.y, off.z); wrap.position.set(0, 0, 0);
       wrap.userData.rel = rel;
       enableShadows(wrap);
+      // Cheap sharpness win: anisotropy 4 on colour/normal maps (once per texture).
+      wrap.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          for (const key of ['map', 'normalMap']) {
+            const tx = m?.[key];
+            if (tx && !seenTextures.has(tx)) {
+              seenTextures.add(tx);
+              try { tx.anisotropy = 4; } catch { /* texture may be immutable */ }
+            }
+          }
+        }
+      });
       entry = { wrap, skinned: hasSkinned(wrap), gltf };
     }
     templateCache.set(key, entry);

@@ -12,10 +12,13 @@
 // in as the next line, then resume. Missing/empty dialogue id -> onDone fires immediately and
 // dialogue mode is never entered (missions intro/outro must never soft-lock).
 import dialoguesData from '../data/dialogues.json';
-import { S, emit, addBhaukaal } from '../core/state.js';
+import { S, on, emit, addBhaukaal } from '../core/state.js';
 import { Input } from '../core/input.js';
 
 const TYPEWRITER_CHARS_PER_SEC = 30;
+// Voice-over clips (tools/gen-vo.ps1): public/audio/vo/<key>.mp3 + manifest.json
+// {key: seconds}. Keys: line i -> "<id>__<i>", its choice reply j -> "<id>__<i>r<j>".
+const VO_BASE = '/audio/vo/';
 
 const SPEAKER_COLORS = {
   Sheru: '#ffd23f',
@@ -60,10 +63,32 @@ export class DialogueRunner {
     this._choicePending = false;
     this._choicesRendered = false;
 
+    this._id = null;
+    this._cps = TYPEWRITER_CHARS_PER_SEC;
+    this._vo = null;          // HTMLAudioElement, created lazily
+    this._voManifest = null;  // {key: seconds} once loaded; {} = none available
+    if (typeof fetch === 'function') {
+      fetch(`${VO_BASE}manifest.json`)
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((m) => { this._voManifest = m && typeof m === 'object' ? m : {}; })
+        .catch(() => { this._voManifest = {}; });
+    }
+    on('mute', (muted) => { if (this._vo) this._vo.volume = muted ? 0 : 0.95; });
+
     // Clicking the dialogue box itself advances (canvas clicks arrive via Input edges).
     if (this.boxEl?.addEventListener) {
       this.boxEl.addEventListener('click', () => {
         if (this._playing) this._handleAdvancePress();
+      });
+    }
+    // Keyboard choice select (v2): 1 / 2 while a choice is pending.
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('keydown', (e) => {
+        if (!this._playing || !this._choicePending || !this._currentLine) return;
+        const i = e.code === 'Digit1' ? 0 : e.code === 'Digit2' ? 1 : -1;
+        if (i < 0) return;
+        const choice = (this._currentLine.choice || [])[i];
+        if (choice) this._pickChoice(choice, this._currentLine);
       });
     }
   }
@@ -99,7 +124,16 @@ export class DialogueRunner {
     }
     if (this._playing) this._finish(false); // restore prev mode, drop old onDone
 
-    this.lines = src.slice(); // copy: choice replies are spliced in, never mutate data
+    // Deep copy (choice replies are spliced in; never mutate the imported data) and
+    // stamp each line with its voice-over clip key.
+    this._id = id;
+    this.lines = src.map((l, i) => ({
+      ...l,
+      _voKey: `${id}__${i}`,
+      choice: Array.isArray(l.choice)
+        ? l.choice.map((c) => ({ ...c, reply: c.reply ? { ...c.reply } : c.reply }))
+        : l.choice,
+    }));
     this.idx = 0;
     this._onDone = typeof onDone === 'function' ? onDone : null;
     this._prevMode = S.mode === 'dialogue' ? (this._prevMode || 'playing') : S.mode;
@@ -123,7 +157,7 @@ export class DialogueRunner {
 
     const full = this._lineText(line);
     if (this._revealed < full.length) {
-      this._revealed = Math.min(full.length, this._revealed + TYPEWRITER_CHARS_PER_SEC * Math.max(0, dt || 0));
+      this._revealed = Math.min(full.length, this._revealed + this._cps * Math.max(0, dt || 0));
       this._renderText();
       if (this._revealed >= full.length && line.choice && !this._choicesRendered) {
         this._renderChoices(line);
@@ -169,6 +203,7 @@ export class DialogueRunner {
     }
     this._clearChoices();
     this.nextEl?.classList?.remove('hidden');
+    this._playVoForLine(line);
     this._renderText();
     // fx hints (dramatic_zoom / sunglasses_on) are surfaced as an event only;
     // camera control belongs to the player rig, so this runner never moves the camera.
@@ -206,9 +241,42 @@ export class DialogueRunner {
     if (!this._playing || this._currentLine !== line || !choice) return;
     addBhaukaal(choice.bhaukaal || 0);
     try { this.ctx?.audio?.uiClick?.(); } catch { /* audio optional */ }
-    if (choice.reply) this.lines.splice(this.idx + 1, 0, choice.reply);
+    this._stopVo();
+    if (choice.reply) {
+      const parentKey = line?._voKey || `${this._id}__${this.idx}`;
+      const ci = Array.isArray(line?.choice) ? line.choice.indexOf(choice) : 0;
+      choice.reply._voKey = `${parentKey}r${Math.max(0, ci)}`;
+      this.lines.splice(this.idx + 1, 0, choice.reply);
+    }
     this._choicePending = false;
     this._advanceLine();
+  }
+
+  // ---- voice-over (clips from tools/gen-vo.ps1; silent when a key is absent) ----
+  _playVoForLine(line) {
+    this._cps = TYPEWRITER_CHARS_PER_SEC;
+    const key = line?._voKey;
+    if (!key) { this._stopVo(); return; }
+    const dur = this._voManifest?.[key];
+    const textLen = this._lineText(line).length;
+    if (typeof dur === 'number' && dur > 0 && textLen > 0) {
+      // reveal at speaking pace so the line finishes as the voice does
+      this._cps = Math.max(18, Math.min(80, (textLen / dur) * 1.05));
+    }
+    if (this._voManifest && !(key in this._voManifest)) { this._stopVo(); return; }
+    try {
+      if (!this._vo) this._vo = new Audio();
+      this._vo.pause();
+      this._vo.src = `${VO_BASE}${key}.mp3`;
+      this._vo.volume = S.muted ? 0 : 0.95;
+      this._vo.play().catch(() => { /* no clip / blocked: subtitles carry on */ });
+    } catch { /* audio optional */ }
+  }
+
+  _stopVo() {
+    try {
+      if (this._vo) { this._vo.pause(); this._vo.removeAttribute('src'); this._vo.load(); }
+    } catch { /* ignore */ }
   }
 
   /** One advance press: complete the typing line first, otherwise move on. */
@@ -228,12 +296,14 @@ export class DialogueRunner {
   }
 
   _advanceLine() {
+    this._stopVo();
     this.idx++;
     if (this.idx >= this.lines.length) this._finish(true);
     else this._showLine(this.idx);
   }
 
   _finish(callOnDone) {
+    this._stopVo();
     const cb = this._onDone;
     const shouldCall = callOnDone && typeof cb === 'function';
     this._playing = false;

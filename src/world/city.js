@@ -10,18 +10,21 @@ import { placeModel as corePlaceModel } from '../core/loader.js';
 export const POIS = {
   tapri: { x: -6, z: 24 },
   chintu: { x: -4, z: 22 },
-  clue_salon: { x: 18, z: -16 },
+  clue_salon: { x: 18, z: -11.3 },
   clue_paan: { x: 30, z: -6 },
   clue_police: { x: 8, z: -24 },
-  delivery_kirana: { x: 24, z: -20 },
+  delivery_kirana: { x: 24, z: -14.4 },
   delivery_bhelpuri: { x: 14, z: -2 },
   cow_jam: { x: 0, z: -18 },
-  mall_road: { x: -34, z: -30 },
+  mall_road: { x: -26, z: -21.5 },
   industrial_gate: { x: 34, z: 22 },
-  warehouse: { x: 38, z: 30 },
-  boss_arena: { x: 46, z: 40 },
-  temple: { x: -44, z: 52 },
-  wedding_stage: { x: -36, z: 44 },
+  warehouse: { x: 42, z: 33 },
+  boss_arena: { x: 45, z: 37.8 },
+  temple: { x: -44, z: 68.8 },
+  wedding_stage: { x: -34, z: 44.2 },
+  ghat_chowk: { x: -28.5, z: 33.2 },
+  wedding_front: { x: -34.5, z: 41.6 },
+  pandit: { x: -28.8, z: 43.2 },
   cricket: { x: -52, z: 30 },
   station: { x: 0, z: -92 },
 };
@@ -321,7 +324,7 @@ export async function buildCity(ctx) {
   signOn(salon, 'SALON', 0, { bg: '#274156' });
   await P('07-street-props/salon_sign_3d.glb', 16.2, -12.2, { rotYDeg: 0 }, true);
   await P('06-furniture-interior/table_mirror_wooden_metallic.glb', 20.3, -12.4, { rotYDeg: 0 }, true);
-  await P('02-characters/free_fire_character_in_indian_look.glb', 19, -11, { rotYDeg: 180 });
+  await P('02-characters/free_fire_character_in_indian_look.glb', 20.6, -11.1, { rotYDeg: 180 });
 
   const paan = await P('05-shops-stalls-carts/paan_ki_dukan__indian_shop.glb', 30, -12, { rotYDeg: 0, size: 3.4 }, true);
   signOn(paan, 'PAAN SHOP', 0, { bg: '#14532d' });
@@ -354,7 +357,8 @@ export async function buildCity(ctx) {
   await P('05-shops-stalls-carts/indian_street_shop.glb', 36, -28, { rotYDeg: 0, size: 3.5 }, true);
   await P('05-shops-stalls-carts/low_poly_shop.glb', 48, -28, { rotYDeg: 0, size: 3.8 }, true);
   // stalls / carts in front of the frontage on the sidewalk
-  await P('05-shops-stalls-carts/common_thela_gaadi.glb', 20, -8, { rotYDeg: 0, size: 3.0 }, true);
+  // (v2: thela cart footprint was 8.1x4.1 — capped + nudged so the salon front is walkable)
+  await P('05-shops-stalls-carts/common_thela_gaadi.glb', 21.2, -8.6, { rotYDeg: 0, size: 3.0 }, { cap: 1.5 });
   await P('05-shops-stalls-carts/cart_wooden_18_mb.glb', 36, -8, { rotYDeg: 0, size: 3.0 }, true);
   await P('05-shops-stalls-carts/ice_cream_thela.glb', 44, -8, { rotYDeg: 180, size: 3.0 }, true);
   // parked vehicles NE + lurking theft-auto character by the parked rickshaw
@@ -404,62 +408,82 @@ export async function buildCity(ctx) {
   await P('03-animals/aurochs.glb', -56, -48, { rotYDeg: 60 }, true);
 
   // ===== SE: INDUSTRIAL (x>10, z>10) — warehouses, yard machines, godown furniture =====
+  // v2 layout rework: the yard inside the gate (wall gap x 32.75..35.25 at z=24) is the
+  // playable fight arena. The hero warehouse sits on the south edge (front faces north
+  // onto the yard); oversized godowns moved to the skyline outside the ring road.
   const seShop = await P('05-shops-stalls-carts/indian_street_shop.glb', 16, 13, { rotYDeg: 180, size: 3.4 }, true);
   const garageShop = await P('05-shops-stalls-carts/low_poly_shop.glb', 24, 13, { rotYDeg: 180, size: 3.6 }, true);
   signOn(garageShop, 'GARAGE', 180, { bg: '#374151' });
   await P('04-buildings/small_house.glb', 16, 32, { rotYDeg: 270, size: 4.2 }, true);   // workers' quarters
   await P('04-buildings/blue_house.glb', 16, 46, { rotYDeg: 270, size: 5 }, true);
-  await P('04-buildings/old_warehouse.glb', 42, 30, { rotYDeg: 180, size: 6.5 }, true); // hero warehouse (poi 38,30 is its yard)
-  await P('04-buildings/warehouse_free_low-poly_for_games.glb', 54, 42, { rotYDeg: 270, size: 6 }, true);
+  // hero warehouse: south edge of the yard, front faces north into the arena.
+  // old_warehouse is 4.07 x 2.30 x 9.34 (w/h/d) -> at size 4.0: 7.1w x 16.2d (x 40.5..47.5, z 40.9..57.1)
+  const heroWh = await P('04-buildings/old_warehouse.glb', 44, 49, { rotYDeg: 0, size: 4.0 }, true);
+  signOn(heroWh, 'FATAFAT GODOWN', 180, { w: 4.2, bg: '#374151' });
+  // east godown inside the block (clear of the ring sidewalk x 56..58)
+  await P('04-buildings/warehouse_free_low-poly_for_games.glb', 52.8, 33.2, { rotYDeg: 270, size: 6 }, true);
   await P('07-street-props/indian_wall_for_hindi_kahaniya.glb', 29, 24, { rotYDeg: 90 }, true); // industrial gate flanks (poi 34,22)
   await P('07-street-props/indian_wall_for_hindi_kahaniya.glb', 39, 24, { rotYDeg: 90 }, true);
-  // yard cluster: warehouse shelf-units in the open yard + machines parked round the boss arena (46,40 kept clear)
-  await P('06-furniture-interior/warehouse_assets.glb', 38, 36, { rotYDeg: 180 }, true);
-  await P('01-vehicles/forklift_low_poly.glb', 33, 42, { rotYDeg: 90 }, true);
-  await P('01-vehicles/excavator.glb', 44, 52, { rotYDeg: 90 }, true);
-  await P('01-vehicles/jcb_backhoe_loader.glb', 34, 52, { rotYDeg: 90 }, true);
-  await P('01-vehicles/tata_2515.glb', 24, 54, { rotYDeg: 90 }, true);
+  // yard west edge: warehouse interior diorama (capped collider) + godown spill-out furniture
+  await P('06-furniture-interior/warehouse_assets.glb', 30.5, 39.5, { rotYDeg: 90 }, { cap: 2.6 });
+  await P('06-furniture-interior/indian_furniture.glb', 29.4, 46, { rotYDeg: 90 }, true);
+  await P('06-furniture-interior/old_blue_wardrobe.glb', 29.6, 49.4, { rotYDeg: 180 }, true);
+  await P('06-furniture-interior/stylised_old_cabinet_-_game_readyfree_download.glb', 29.2, 52.4, { rotYDeg: 90 }, true);
+  await P('06-furniture-interior/old_bed.glb', 29.6, 55.4, { rotYDeg: 90 }, true);
+  // static scenery trucks + parked auto-rickshaw (north parking strip, SW corner, east of gate)
   await P('01-vehicles/indian_truck.glb', 46, 18, { rotYDeg: 90 }, true);
+  await P('01-vehicles/tata_2515.glb', 24, 54, { rotYDeg: 90 }, true);
   await P('01-vehicles/indian_trunks.glb', 54, 26, { rotYDeg: 90 }, true);
-  await P('01-vehicles/autorikshaw_-_indian_tuk_tuk.glb', 32, 24, { rotYDeg: 180 });
-  // godown spill-out furniture along the west yard wall
-  await P('06-furniture-interior/indian_furniture.glb', 28, 38, { rotYDeg: 90 }, true);
-  await P('06-furniture-interior/old_blue_wardrobe.glb', 29, 44, { rotYDeg: 180 }, true);
-  await P('06-furniture-interior/stylised_old_cabinet_-_game_readyfree_download.glb', 27, 41, { rotYDeg: 90 }, true);
-  await P('06-furniture-interior/old_bed.glb', 26, 47, { rotYDeg: 90 }, true);
-  // barrels / tyres / dustbin dressing
-  for (const [bx, bz] of [[40, 33], [41, 34], [45, 27], [30, 28]]) await P('07-street-props/barrel.glb', bx, bz, {}, true);
-  await P('07-street-props/old_tires_-_dirt_low_poly.glb', 52, 36, { rotYDeg: 10 }, true);
-  await P('07-street-props/old_tires_-_dirt_low_poly.glb', 52.8, 37, { rotYDeg: 50 }, true);
-  await P('07-street-props/park_dustin.glb', 34, 27, {}, true);
-  await P('07-street-props/old_rusty_bucket.glb', 36, 26);
-  await P('02-characters/indian_village_man_character_3d_model (4).glb', 34, 34, { rotYDeg: 0 });
+  await P('01-vehicles/autorikshaw_-_indian_tuk_tuk.glb', 30.5, 21.3, { rotYDeg: 90 });
+  // barrels / tyres / dustbin dressing kept out of the gate corridor and arena centre
+  for (const [bx, bz] of [[48.5, 40.2], [49.2, 41.1], [45, 27], [30, 28]]) await P('07-street-props/barrel.glb', bx, bz, {}, true);
+  await P('07-street-props/old_tires_-_dirt_low_poly.glb', 47.9, 43.2, { rotYDeg: 10 }, true);
+  await P('07-street-props/old_tires_-_dirt_low_poly.glb', 48.6, 44, { rotYDeg: 50 }, true);
+  await P('07-street-props/park_dustin.glb', 37.6, 26.4, {}, true);
+  await P('07-street-props/old_rusty_bucket.glb', 31.4, 26.4);
+  await P('02-characters/indian_village_man_character_3d_model (4).glb', 31.6, 33.2, { rotYDeg: 0 });
 
-  // ===== SW: GHAT / TEMPLE (x<0, z>10) — temple, wedding stage, cricket =====
+  // skyline godowns across the south ring road (z>70) and east of the east ring road (x>70)
+  const seGodown1 = await P('04-buildings/old_warehouse.glb', 50, 84, { rotYDeg: 0, size: 5.5 }, true);
+  signOn(seGodown1, 'GARAGE', 180, { bg: '#374151' });
+  await P('04-buildings/old_warehouse.glb', 78, 42, { rotYDeg: 0, size: 6 }, true);
+  // parked truck line beside the hero warehouse (clear of warehouse_free, the excavator set-piece and the ring)
+  await P('01-vehicles/indian_truck.glb', 50.5, 45.5, { rotYDeg: 0 }, true);
+  await P('01-vehicles/indian_truck.glb', 36.5, 55.5, { rotYDeg: 90 }, true);
+  await P('07-street-props/barrel.glb', 49.8, 56.5, {}, true);
+  await P('07-street-props/barrel.glb', 50.9, 57.1, {}, true);
+  await P('07-street-props/old_tires_-_dirt_low_poly.glb', 48, 13, { rotYDeg: 10 }, true);
+  await P('07-street-props/old_tires_-_dirt_low_poly.glb', 48.9, 13.9, { rotYDeg: 50 }, true);
+  await P('07-street-props/old_rusty_bucket.glb', 48.2, 20.5, {}, true);
+
+  // ===== SW: GHAT / TEMPLE (x<0, z>10) — ghat chowk, wedding mandap, temple skyline =====
   await P('04-buildings/indian_house_2_-_game_asset.glb', -20, 24, { rotYDeg: 90, size: 5 }, true);
   await P('04-buildings/indian_village_house_famous_3d_model.glb', -32, 26, { rotYDeg: 0, size: 5 }, true);
   await P('04-buildings/village_house_for_game.glb', -24, 14, { rotYDeg: 180, size: 4.5 }, true);
   await P('04-buildings/indian_house_old.glb', -20, 42, { rotYDeg: 90, size: 4.5 }, true);
-  const temple = await P('04-buildings/south_indian_temple_-_modular_kit.glb', -44, 54, { rotYDeg: 180, size: 8 }, true);
+  // v2: temple compound moved to the south skyline (across the ring road), opening the ghat lane
+  const temple = await P('04-buildings/south_indian_temple_-_modular_kit.glb', -44, 82, { rotYDeg: 180, size: 7 }, true);
+  // small ghat shrine garden west of the mandap
   await P('10-culture-sports-props/shiva_lingam.glb', -44, 46, { size: 1.6 }, true);
   await P('08-nature-plants/tulsi.glb', -40, 47.5, { size: 1.3 }, true);
-  // (two extra tulsi removed for perf — 420k tris each; tapri + temple tulsi kept)
-  await P('02-characters/indian_man_in_dhoti.glb', -44, 48, { rotYDeg: 0 }); // temple devotee facing the lingam/temple
-  await P('03-animals/goat.glb', -40, 50.5, { rotYDeg: 120 }); // grazing goat by the tulsi garden (crowd's Gabbar follows the player separately)
-  const stage = await P('10-culture-sports-props/traditional_wedding_stage_decoration.glb', -36, 44, { rotYDeg: 180, size: 4.5 }, true);
-  await P('10-culture-sports-props/bihu_dhol.glb', -33, 41.5, { rotYDeg: 30 });
-  await P('10-culture-sports-props/an_indian_pot_with_traditional_design.glb', -39, 41.5);
-  await P('10-culture-sports-props/kalsi.glb', -34, 46.5);
-  await P('03-animals/armored_horse.glb', -30, 46, { rotYDeg: -90 }, true); // wedding horse waiting by the stage
-  await P('02-characters/indian_village_man_character_3d_model (1).glb', -34, 39.5, { rotYDeg: 0 });
+  await P('02-characters/indian_man_in_dhoti.glb', -44, 48.6, { rotYDeg: 0 }); // devotee facing the lingam
+  await P('03-animals/goat.glb', -40, 50.5, { rotYDeg: 120 });
+  // wedding mandap: trimmed bbox (the pack's giant backdrop quad is ignored) + auto collider.
+  // size 3.8 height-mode => ~8.4 wide x 5.2 deep x 3.8 tall; rot 270 so the stage front faces north.
+  const stage = await P('10-culture-sports-props/traditional_wedding_stage_decoration.glb', -34, 47.5, { rotYDeg: 270, size: 3.8, trim: true }, true);
+  await P('10-culture-sports-props/bihu_dhol.glb', -37.6, 43.1, { rotYDeg: 30 });
+  await P('10-culture-sports-props/an_indian_pot_with_traditional_design.glb', -39.6, 43.3);
+  await P('10-culture-sports-props/kalsi.glb', -28.6, 46.2);
+  await P('03-animals/armored_horse.glb', -27.2, 46.8, { rotYDeg: -20 }, true); // baraat horse beside the mandap
+  await P('02-characters/indian_village_man_character_3d_model (1).glb', -40.6, 37.6, { rotYDeg: 20 }); // wedding guest west of the aisle (Pandit comes from crowd.js at pois.pandit)
   await P('08-nature-plants/realistic_palm_tree_2_free.glb', -52, 48, { size: 7.2 });
-  await P('08-nature-plants/realistic_palm_tree_2_free.glb', -36, 58, { size: 7.6 });
-  await P('08-nature-plants/mango_tree.glb', -24, 60, { size: 6.2 });
+  await P('08-nature-plants/realistic_palm_tree_2_free.glb', -36, 54.5, { size: 7.6 });
+  await P('08-nature-plants/mango_tree.glb', -24, 55.5, { size: 6.2 });
   await P('07-street-props/indian_wall_for_hindi_kahaniya.glb', -52, 44, { rotYDeg: 90 }, true);
-  await P('07-street-props/indian_wall_for_hindi_kahaniya.glb', -44, 60, { rotYDeg: 0 }, true);
-  await P('07-street-props/metal_park_bench.glb', -38, 50, { rotYDeg: 180 }, true);
+  await P('07-street-props/indian_wall_for_hindi_kahaniya.glb', -44, 57.2, { rotYDeg: 0 }, true);
+  await P('07-street-props/metal_park_bench.glb', -42.5, 52.6, { rotYDeg: 180 }, true);
   await P('02-characters/indian_village_character_3d_model_green.glb', -24, 54, { rotYDeg: 270 });
-  await P('03-animals/aurochs.glb', -17, 63, { rotYDeg: -40 }, true);
+  await P('03-animals/aurochs.glb', -18.5, 53.5, { rotYDeg: -40 }, true);
   // cricket pitch (poi -52,30 sits on the painted strip; wickets at both ends along x)
   await P('10-culture-sports-props/indian_sport_cricket_goalwicket.obj.glb', -56, 30, { rotYDeg: 90 });
   await P('10-culture-sports-props/indian_sport_cricket_goalwicket.obj.glb', -40, 30, { rotYDeg: 90 });
@@ -520,6 +544,116 @@ export async function buildCity(ctx) {
   // NOTE (director perf fix): the 7,463-instance city-map backdrop was removed from the city —
   // it alone cost ~1.6M instanced tris/frame and crashed software WebGL contexts. The asset is
   // still loadable/viewable in the ?gallery QA page; re-enable here only on strong GPUs.
+
+  // ===== V2 DENSIFY (W4): infill rows reusing registry rels only; no new unique models =====
+  // ----- NW Mall Road: second row behind the front row (z=-26/-27), infill lane z=-44,
+  //       plus an outer lane north of the ring road (z=-72/-73). 9 houses, varied rots. -----
+  const nwSweets = await P('04-buildings/blue_house.glb', -25, -26, { rotYDeg: 0, size: 4.8 }, true);
+  signOn(nwSweets, 'SWEETS', 0, { bg: '#831843' });
+  const nwMobile = await P('04-buildings/indian_house.glb', -35, -27, { rotYDeg: 180, size: 5 }, true);
+  signOn(nwMobile, 'MOBILE SHOP', 180, { bg: '#1e3a5f' });
+  const nwTailor = await P('04-buildings/urban_house.glb', -45, -26, { rotYDeg: 90, size: 5.4 }, true);
+  signOn(nwTailor, 'TAILOR', 90, { bg: '#14532d' });
+  await P('04-buildings/small_house.glb', -53, -27, { rotYDeg: 270, size: 4.2 }, true);
+  await P('04-buildings/three-story_pubg_house.glb', -22, -44, { rotYDeg: 90, size: 5.6 }, true);
+  await P('04-buildings/indian_house_old.glb', -36, -44, { rotYDeg: 0, size: 4.8 }, true);
+  await P('04-buildings/indian_house_with_tank.glb', -51, -43, { rotYDeg: 270, size: 5.2 }, true);
+  await P('04-buildings/indian_house_-_gameasset.glb', -27, -72, { rotYDeg: 180, size: 5.2 }, true);
+  await P('04-buildings/village_house_for_game.glb', -44, -73, { rotYDeg: 0, size: 5.4 }, true);
+
+  // ----- NE market infill: 6 shops in the set-back blocks (z=-28..-49), carts/furniture/props in front -----
+  const neInfill1 = await P('05-shops-stalls-carts/indian_village_kirana_shop__game-ready_3d_asset.glb', 24, -28, { rotYDeg: 0, size: 3.5 }, true);
+  signOn(neInfill1, 'KIRANA STORE', 0, { w: 3.8, bg: '#7c2d12' });
+  const neInfill2 = await P('05-shops-stalls-carts/indian_shop.glb', 24, -39, { rotYDeg: 0, size: 3.4 }, true);
+  signOn(neInfill2, 'CHAI POINT', 0, { bg: '#8a3b12' });
+  const neInfill3 = await P('05-shops-stalls-carts/low_poly_shop.glb', 36, -40, { rotYDeg: 0, size: 3.8 }, true);
+  signOn(neInfill3, 'HOTEL BHAUKAAL', 0, { w: 4.4, bg: '#5b21b6' });
+  const neInfill4 = await P('05-shops-stalls-carts/paan_ki_dukan__indian_shop.glb', 48, -39, { rotYDeg: 0, size: 3.4 }, true);
+  signOn(neInfill4, 'PAAN SHOP', 0, { bg: '#14532d' });
+  const neInfill5 = await P('05-shops-stalls-carts/indian_street_shop.glb', 20, -49, { rotYDeg: 0, size: 3.3 }, true);
+  signOn(neInfill5, 'MARKET', 0, { bg: '#92400e' });
+  const neInfill6 = await P('05-shops-stalls-carts/low_poly_shop.glb', 33, -49, { rotYDeg: 0, size: 3.6 }, true);
+  signOn(neInfill6, 'SALON', 0, { bg: '#274156' });
+  await P('05-shops-stalls-carts/common_thela_gaadi.glb', 21, -23.5, { rotYDeg: 0, size: 2.9 }, true);
+  await P('05-shops-stalls-carts/cart_wooden_18_mb.glb', 39, -35, { rotYDeg: 0, size: 2.9 }, true);
+  await P('05-shops-stalls-carts/ice_cream_thela.glb', 45, -34.5, { rotYDeg: 180, size: 2.9 }, true);
+  await P('06-furniture-interior/chair.glb', 27, -23.2, { rotYDeg: 180 }, true);
+  await P('07-street-props/metal_park_bench.glb', 18, -35, { rotYDeg: 90 }, true);
+  await P('06-furniture-interior/hidden_town_in_3d_-_wooden_stool.glb', 30, -44.5, { rotYDeg: 40 }, true);
+  await P('06-furniture-interior/old_table.glb', 45, -44.5, { rotYDeg: 0 }, true);
+  await P('07-street-props/barrel.glb', 26.5, -44.8, {}, true);
+  await P('07-street-props/old_rusty_bucket.glb', 24.5, -24, {}, true);
+  await P('10-culture-sports-props/an_indian_pot_with_traditional_design.glb', 38, -44.5, {}, true);
+
+  // ----- SE industrial infill: the oversized east-edge godowns/trucks that used to seal
+  //       the yard now live on the skyline row across the ring road (placed above). Only
+  //       small dressing survives here, clear of the gate corridor, arena and truck line. -----
+  await P('07-street-props/barrel.glb', 44.8, 44.9, {}, true);
+  await P('07-street-props/old_tires_-_dirt_low_poly.glb', 47.2, 34.6, { rotYDeg: 20 }, true);
+  await P('07-street-props/old_rusty_bucket.glb', 47.5, 36.4, {}, true);
+
+  // ----- SW ghat lane: cottages west of the mandap (x=-55 keeps their footprints east of
+  //       the west ring carriageway x:-66..-58), a skyline house beyond the south ring,
+  //       shrine-side seating + dustbin, and a chair semicircle facing the mandap. -----
+  await P('04-buildings/small_house.glb', -55, 42.5, { rotYDeg: 90, size: 4 }, true);
+  await P('04-buildings/village_house_for_game.glb', -55, 50, { rotYDeg: 90, size: 4.3 }, true);
+  await P('04-buildings/indian_house_old.glb', -78, 80, { rotYDeg: 0, size: 4.2 }, true);
+  await P('07-street-props/metal_park_bench.glb', -49, 48.5, { rotYDeg: 90 }, true);
+  await P('07-street-props/metal_park_bench.glb', -41, 42.6, { rotYDeg: 0 }, true);
+  await P('07-street-props/park_dustin.glb', -48, 45.5, {}, true);
+  // guest chairs: two blocks flanking a clear centre aisle (x -36.5..-32.5) that leads
+  // straight from ghat chowk to the mandap front (pois.wedding_front, fight beat)
+  await P('06-furniture-interior/chair.glb', -40.2, 41.4, { rotYDeg: 15 }, true);
+  await P('06-furniture-interior/chair (1).glb', -38.9, 40.0, { rotYDeg: 30 }, true);
+  await P('06-furniture-interior/monobloc_plastic_garden_chair.glb', -37.6, 38.9, { rotYDeg: 10 }, true);
+  await P('06-furniture-interior/old_wooden_chair_low-poly.glb', -31.6, 38.8, { rotYDeg: 350 }, true);
+  await P('06-furniture-interior/rocking_chair.glb', -30.3, 39.9, { rotYDeg: 330 }, true);
+  await P('06-furniture-interior/chair.glb', -28.9, 41.3, { rotYDeg: 315 }, true);
+
+  // ----- town boundary: wall repeats (no colliders — player bounds clamp handles it).
+  //       Gaps are widened to +-7.5m around x/z=0 and +-62 so no segment crosses the
+  //       N-S avenue carriageway (x:-5..5) or the ring carriageways (58..66). -----
+  const wallRel = '07-street-props/indian_wall_for_hindi_kahaniya.glb';
+  for (let i = 0; i <= 27; i++) {
+    const wx = -100 + i * 7.3;
+    if (Math.abs(wx) < 7.5 || Math.abs(Math.abs(wx) - 62) < 7.5) continue;
+    await P(wallRel, wx, 104, { rotYDeg: 0 });
+  }
+  for (let i = 0; i <= 27; i++) {
+    const wz = -100 + i * 7.3;
+    if (Math.abs(wz) < 7.5 || Math.abs(Math.abs(wz) - 62) < 7.5) continue;
+    await P(wallRel, 106, wz, { rotYDeg: 90 });
+  }
+  // tree rows just inside the south/east edges (mango +4 / palm +4, trunk colliders only)
+  for (const [tx, tz, ts2] of [[-80, 97, 6], [-38, 97, 6.2]]) {
+    await P('08-nature-plants/mango_tree.glb', tx, tz, { size: ts2 }, { cap: 0.45 });
+  }
+  for (const [tx, tz, ts2] of [[99, -38, 6], [99, 38, 6.4]]) {
+    await P('08-nature-plants/mango_tree.glb', tx, tz, { size: ts2 }, { cap: 0.45 });
+  }
+  for (const [tx, tz, ts2] of [[38, 97, 7.5], [80, 97, 7.8]]) {
+    await P('08-nature-plants/realistic_palm_tree_2_free.glb', tx, tz, { size: ts2 }, { cap: 0.45 });
+  }
+  for (const [tx, tz, ts2] of [[100, -80, 7.2], [100, 80, 7.6]]) {
+    await P('08-nature-plants/realistic_palm_tree_2_free.glb', tx, tz, { size: ts2 }, { cap: 0.45 });
+  }
+
+  // ----- chowk life: rim benches at r~15.5 (north points kept off the E-W avenue),
+  //       dustbins at the plaza quadrant corners, bollards on the south entry
+  //       (spawn at (-2,28) keeps a clear gap between the -4 and 0 bollards),
+  //       poles offset 6m inward from each ring corner. -----
+  await P('07-street-props/metal_park_bench.glb', 14.5, 19.5, { rotYDeg: 249 }, true);
+  await P('07-street-props/metal_park_bench.glb', -15.2, 17, { rotYDeg: 101 }, true);
+  await P('07-street-props/metal_park_bench.glb', -5.3, 28.6, { rotYDeg: 160 }, true); // r15.5 SSW point; true SW point is taken by the tapri shop (-10,26)
+  await P('07-street-props/metal_park_bench.glb', 11, 25, { rotYDeg: 225 }, true);
+  await P('07-street-props/park_dustin.glb', 17, 9, {}, true);
+  await P('07-street-props/park_dustin.glb', -16, 9, {}, true);
+  await P('07-street-props/park_dustin.glb', 17, 23, {}, true);
+  await P('07-street-props/park_dustin.glb', -17, 23, {}, true);
+  for (const bx2 of [-4, 0, 4]) await P('07-street-props/t_-_bollard.glb', bx2, 29.5, {}, true);
+  for (const [px3, pz3, prel] of [[56, -56, poleA], [-56, -56, poleB], [56, 56, poleB], [-56, 56, poleA]]) {
+    await P(prel, px3, pz3, {}, { cap: 0.45 });
+  }
 
   return {
     colliders,

@@ -1,7 +1,7 @@
 // SHERU BHAI: BHAUKAAL NAGAR — director integration layer.
 // Wires every module (see CONTRACT.md). Workers own their modules; main owns boot, loop, dispatch, save.
 import * as THREE from 'three';
-import { S, on, emit, addBhaukaal, healPlayer } from './core/state.js';
+import { S, on, emit, addBhaukaal, healPlayer, levelForXp } from './core/state.js';
 import { Input, initInput, clearFrameEdges } from './core/input.js';
 import { initLoader, placeModel, loadModel } from './core/loader.js';
 import { initEnvironment, applyQuality, updateEnvironment } from './world/environment.js';
@@ -19,20 +19,69 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 if (['low', 'medium', 'high'].includes(params.get('quality'))) S.quality = params.get('quality');
 const SAVE_KEY = 'sheru-bhai-v1';
+const MISSION_TITLES = ['Basanti Gayab Hai', 'Chai Delivery Jugaad', 'Cow Jam Chowk', 'Fatafat Takraav', 'Basanti Express', 'Ghat Ki Gang'];
 let saveTimer = null;
+function writeSave() {
+  clearTimeout(saveTimer); saveTimer = null;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 2, money: S.money, missionIdx: S.missionIdx, samosas: S.samosas, flags: S.flags,
+    }));
+  } catch { /* storage unavailable (private mode / quota) */ }
+}
 function persist() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ money: S.money, missionIdx: S.missionIdx, samosas: S.samosas, flags: S.flags })); } catch {}
-  }, 250);
+  saveTimer = setTimeout(writeSave, 200);
 }
 function loadSave() {
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (!d) return;
     S.money = d.money ?? S.money; S.missionIdx = d.missionIdx ?? 0; S.samosas = d.samosas ?? 0; S.flags = d.flags ?? {};
-  } catch {}
+    S.xp = S.flags.xp || 0;
+    S.level = levelForXp(S.xp);
+    S.hpCap = 100 + 10 * (S.level - 1);
+  } catch { /* corrupt save ignored */ }
 }
+/** Readable summary of the persisted save for the main menu (null = no save). */
+function readSave() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!d) return null;
+    const total = MISSION_TITLES.length;
+    const flags = d.flags || {};
+    if (flags.chapterComplete) {
+      return { summary: 'Chapter Complete 🏆', detail: '🏆 Chapter 1 poora! Continue = Free Roam / Replay.' };
+    }
+    const cp = flags.checkpoint;
+    const mi = Math.max(0, Math.min(total - 1, cp?.active ? (cp.missionIdx || 0) : (d.missionIdx || 0)));
+    const title = MISSION_TITLES[mi] || `Mission ${mi + 1}`;
+    const step = cp?.active ? ` · step ${Math.min(9, (cp.objIdx || 0) + 1)}` : '';
+    return {
+      summary: `Mission ${mi + 1}/${total} — ${title}${step}`,
+      detail: `💾 Saved: Mission ${mi + 1}/${total} — ${title}${step}`,
+    };
+  } catch { return null; }
+}
+function refreshMenu() {
+  const save = readSave();
+  const btnPlay = $('btn-play'), btnContinue = $('btn-continue'), btnNew = $('btn-newgame'), info = $('menu-save-info');
+  if (!btnPlay) return;
+  if (save) {
+    btnPlay.classList.add('hidden');
+    btnContinue?.classList.remove('hidden');
+    btnNew?.classList.remove('hidden');
+    if (btnContinue) btnContinue.textContent = `▶ Continue — ${save.summary}`;
+    if (btnNew) btnNew.textContent = '🔄 New Game (naya scene)';
+    if (info) info.textContent = save.detail;
+  } else {
+    btnPlay.classList.remove('hidden');
+    btnContinue?.classList.add('hidden');
+    btnNew?.classList.add('hidden');
+    if (info) info.textContent = '';
+  }
+}
+addEventListener('pagehide', () => { if (S.mode !== 'menu') writeSave(); });
 
 let renderer;
 try {
@@ -148,12 +197,13 @@ async function boot() {
   try { ctx.fx.steamAt?.(new THREE.Vector3(ctx.pois.tapri.x, 1.3, ctx.pois.tapri.z)); } catch {}
 
   wireEvents();
+  refreshMenu();
   step(1, 'Ready!');
   const btn = $('btn-play');
   if (btn) btn.disabled = false;
   window.__gameReady = true;
   window.__game = ctx; window.__S = S; // QA hook (director screenshots/tests)
-  if (params.has('play')) setTimeout(() => { if (S.mode === 'menu') startGame(); }, 60);
+  if (params.has('play')) setTimeout(() => { if (S.mode === 'menu') { if (params.has('newgame')) startGame({ fresh: true }); else startGame(); } }, 60);
   loop();
 }
 
@@ -168,8 +218,46 @@ on('model-load-start', () => {
   if (txt && modelCount % 4 < 1) txt.textContent = `Shehar saj raha hai… (${Math.min(modelCount, 111)}/111 models)`;
 });
 
+/** Leave any vehicle the player is sitting in (safe no-op on foot). */
+function exitDriving() {
+  if (ctx.vehicles?.driving) { try { ctx.vehicles.exit(); } catch { /* optional */ } }
+  audio.setEngine?.(0, false);
+  ctx.player?.setDriving?.(false);
+  ctx.player?.setFollow?.(null);
+}
+
+/** Teleport to the current mission's respawn spot, heal, retry objective, unfreeze. */
+function respawnAtCheckpoint(title, sub) {
+  exitDriving();
+  healPlayer(100);
+  const s = ctx.missions?.getRespawnPos?.() || ctx.city?.spawn || { x: -2, z: 28 };
+  ctx.player?.respawn?.(s.x, s.z);
+  if (ctx.player?.group) ctx.player.group.position.set(s.x, 0, s.z);
+  ctx.missions?.retryObjective?.();
+  S.paused = false;
+  S.bhaukaalMode = false; S._bhaukaalT = 0;
+  $('bhaukaal-vignette')?.classList.add('hidden');
+  S.mode = 'playing';
+  ctx.hud?.hideFail?.();
+  if (title) ctx.hud?.toast?.(title, sub || '');
+}
+
+/** Chapter-end card (M6 done): stars summary + Free Roam / Replay / Menu. */
+function showChapterEnd() {
+  const el = $('chapter-end');
+  el?.classList.remove('hidden');
+  S.paused = false;
+  S.mode = 'complete';
+  const total = MISSION_TITLES.length * 3;
+  const stars = Object.values(S.flags?.stars || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  const st = $('chapter-stars');
+  if (st) st.textContent = `⭐ ${stars}/${total} stars · ₹${S.money} · 🍬 ${S.samosas}/15 samose`;
+  try { ctx.fx?.confetti?.(focusPos()); } catch { /* optional */ }
+}
+
 function wireEvents() {
   on('save', persist);
+  on('checkpoint', persist); // missions already wrote S.flags.checkpoint; debounce-save it
   on('quality', (q) => applyQuality({ scene, renderer }, q));
   on('toggle-mute', () => { audio.toggleMute(); });
   on('vehicle-speed', (v01) => { if (S.mode === 'driving') audio.setEngine(v01, true); });
@@ -183,23 +271,98 @@ function wireEvents() {
   });
   on('player-dead', () => {
     audio.fail?.();
-    if (ctx.vehicles?.driving) { try { ctx.vehicles.exit(); } catch {} ctx.player?.setDriving?.(false); }
-    S.mode = 'playing';
-    ctx.hud?.showFail();
+    exitDriving();
+    S.paused = false;
+    S.mode = 'failed'; // freezes the world until the fail screen's Respawn button
+    ctx.hud?.showFail(); // rotating funny lines (HUD listener may already have shown it)
   });
   on('respawn', () => {
-    healPlayer(100);
-    const s = ctx.city?.spawn || { x: -2, z: 28 };
-    ctx.player?.respawn?.(s.x, s.z);
-    if (ctx.player?.group) ctx.player.group.position.set(s.x, 0, s.z);
-    ctx.missions?.retryObjective?.();
-    S.mode = 'playing';
-    ctx.hud?.hideFail?.();
-    ctx.hud?.toast('Uth gaya Sheru!', 'Scene abhi baaki hai');
+    const had = !!ctx.missions?.current;
+    respawnAtCheckpoint('Uth gaya Sheru!', had ? 'Checkpoint se scene dobara banao' : 'Scene abhi baaki hai');
   });
-  on('chapter-complete', () => {
-    $('chapter-end')?.classList.remove('hidden');
+  on('mission-failed', (reason) => {
+    // Objective failed (timer / etc.): freeze on the fail screen; respawn retries in place.
+    exitDriving();
+    S.paused = false;
+    S.mode = 'failed';
+    audio.fail?.();
+    const msg = reason === 'time'
+      ? '⏱ Time khatam! Saans lo — phir se try karo.'
+      : 'Scene bigad gaya! Checkpoint se dobara banao.';
+    ctx.hud?.showFail(msg);
+  });
+  on('vehicle-hit', () => { shakeT = 0.4; });
+  on('level-up', (lv) => {
+    ctx.hud?.caption(`LEVEL ${lv}! ⭐`);
+    ctx.hud?.toast(`⭐ Level ${lv}!`, 'HP badha, speed badhi, Gabbar tez!');
     const p = focusPos(); ctx.fx?.confetti?.(p);
+    healPlayer(25);
+    emit('save');
+  });
+  on('mission-complete', () => {
+    const p = focusPos(); ctx.fx?.confetti?.(p);
+  });
+  on('mission-complete-card', (data) => {
+    S.paused = false;
+    S.mode = 'complete'; // freeze the street while the player reads the card / picks Next
+    ctx.hud?.showComplete?.(data || {});
+  });
+  on('complete-next', () => {
+    // "Agla Mission" / "Wapas" / "Chapter Complete" on the complete card
+    ctx.hud?.hideComplete?.();
+    ctx.hud?.closePhone?.();
+    exitDriving(); // a race finished on Basanti: step off before the next scene
+    S.paused = false;
+    S.mode = 'playing';
+    ctx.missions?.nextMission?.();
+  });
+  on('freeroam', () => {
+    ctx.hud?.hideComplete?.();
+    $('chapter-end')?.classList.add('hidden');
+    S.mode = 'playing';
+    ctx.hud?.toast?.('🏆 Free Roam!', 'Tab dabao — SheruPhone se missions replay ya kaam lo');
+  });
+  on('replay-mission', (idx) => {
+    if (ctx.dialogue?.isPlaying) return;
+    ctx.hud?.hideComplete?.();
+    ctx.hud?.closePhone?.();
+    $('chapter-end')?.classList.add('hidden');
+    exitDriving();
+    S.paused = false;
+    S.mode = 'playing';
+    ctx.missions?.start?.(Number.isFinite(idx) ? idx : (S.missionIdx || 0), { replay: true });
+  });
+  on('start-job', (type) => {
+    if (S.mode === 'playing') ctx.missions?.startJob?.(type);
+  });
+  on('mission-retry', () => {
+    // pause menu "Mission Dobara (checkpoint)"
+    respawnAtCheckpoint('Checkpoint se shuru!', 'Scene dobara banao 💪');
+  });
+  on('quit-to-menu', () => {
+    try { ctx.missions?.stop?.(); } catch { /* optional */ }
+    try { ctx.dialogue?.skip?.(); } catch { /* optional */ }
+    exitDriving();
+    ctx.hud?.hideComplete?.(); ctx.hud?.hideFail?.(); ctx.hud?.closePhone?.(); ctx.hud?.hideTutorial?.();
+    $('chapter-end')?.classList.add('hidden');
+    S.paused = false;
+    S.bhaukaalMode = false; S._bhaukaalT = 0;
+    $('bhaukaal-vignette')?.classList.add('hidden');
+    audio.setBhaukaalMode?.(false);
+    S.mode = 'menu';
+    audio.setEngine?.(0, false);
+    $('hud')?.classList.add('hidden');
+    $('menu-overlay')?.classList.remove('hidden');
+    refreshMenu();
+  });
+  on('tutorial-skip', () => {
+    S.flags.tut = 99;
+    emit('save');
+  });
+  on('punch', () => { tutPunched = true; });
+  on('chapter-complete', () => {
+    ctx.hud?.hideComplete?.();
+    showChapterEnd();
   });
   on('take-shot', () => {
     renderer.render(scene, camera);
@@ -211,8 +374,24 @@ function wireEvents() {
     });
   });
   on('take-clip', () => recordClip());
-  $('btn-freeroam')?.addEventListener('click', () => { $('chapter-end')?.classList.add('hidden'); S.mode = 'playing'; });
-  $('btn-play')?.addEventListener('click', startGame);
+  $('btn-freeroam')?.addEventListener('click', () => {
+    $('chapter-end')?.classList.add('hidden');
+    exitDriving();
+    S.paused = false;
+    S.mode = 'playing';
+    ctx.missions?.startFreeRoam?.(false); // ensures Free Roam objective + save (silent if already free roam)
+  });
+  $('btn-chapter-replay')?.addEventListener('click', () => {
+    $('chapter-end')?.classList.add('hidden');
+    exitDriving();
+    S.paused = false;
+    S.mode = 'playing';
+    ctx.missions?.start?.(MISSION_TITLES.length - 1, { replay: true });
+  });
+  $('btn-chapter-menu')?.addEventListener('click', () => emit('quit-to-menu'));
+  $('btn-play')?.addEventListener('click', () => startGame());
+  $('btn-continue')?.addEventListener('click', () => continueGame());
+  $('btn-newgame')?.addEventListener('click', () => startGame({ fresh: true }));
   document.querySelectorAll('#menu-quality-row button').forEach((b) => {
     b.addEventListener('click', () => {
       document.querySelectorAll('#menu-quality-row button').forEach((x) => x.classList.remove('qsel'));
@@ -223,6 +402,7 @@ function wireEvents() {
 }
 
 let recording = null;
+let shakeT = 0;
 function recordClip() {
   if (recording) { recording.stop(); return; }
   try {
@@ -242,13 +422,137 @@ function recordClip() {
   } catch (e) { console.warn('clip failed', e); ctx.hud?.toast('Clip fail', 'Screenshot lo 📸'); }
 }
 
-function startGame() {
+function enterGameScreen() {
   audio.unlock(); audio.startMusic();
   $('menu-overlay')?.classList.add('hidden');
   $('hud')?.classList.remove('hidden');
+  ctx.hud?.closePhone?.();
+  ctx.hud?.hideComplete?.();
+  ctx.hud?.hideFail?.();
+  $('chapter-end')?.classList.add('hidden');
+  S.paused = false;
+}
+
+function startTutorialForCurrentState() {
+  // first-run tutorial (persisted in S.flags.tut; 99 = done/skipped)
+  try {
+    const p = focusPos();
+    tutSpawn = { x: p.x, z: p.z };
+    tutMaxDist = 0;
+    tutDriveT = 0;
+    const step = S.flags.tut || 0;
+    if (step < 99 && TUT[step]) ctx.hud?.showTutorial?.(TUT[step].text);
+    else ctx.hud?.hideTutorial?.();
+  } catch { /* tutorial optional */ }
+}
+
+/** Continue from the saved checkpoint / chapter-complete state (fresh start if no save). */
+function continueGame() {
+  const cp0 = S.flags?.checkpoint;
+  if (!readSave() && !(cp0 && cp0.active) && !S.flags?.chapterComplete && !(S.missionIdx > 0)) {
+    startGame({ fresh: true });
+    return;
+  }
+  enterGameScreen();
+  if (S.flags?.chapterComplete) {
+    // Chapter already finished: land in Free Roam with the chapter-end card up.
+    S.mode = 'playing';
+    ctx.missions?.startFreeRoam?.(true);
+    showChapterEnd();
+    return;
+  }
+  S.mode = 'playing';
+  const cp = S.flags?.checkpoint;
+  if (cp && cp.active) {
+    ctx.missions?.start?.(cp.missionIdx || 0, { resume: true, objIdx: cp.objIdx || 0 });
+  } else {
+    ctx.missions?.start?.(S.missionIdx || 0);
+  }
+  // Drop the player at the current mission's respawn spot (never mid-road at city spawn).
+  const sp = ctx.missions?.getRespawnPos?.() || ctx.city?.spawn || { x: -2, z: 28 };
+  healPlayer(100);
+  ctx.player?.respawn?.(sp.x, sp.z);
+  if (ctx.player?.group) ctx.player.group.position.set(sp.x, 0, sp.z);
+  startTutorialForCurrentState();
+}
+
+/**
+ * Main menu start. opts.fresh = wipe save + world pickups and begin Mission 1.
+ * Without opts: continues an existing save, otherwise starts fresh.
+ */
+function startGame(opts = {}) {
+  const fresh = !!opts.fresh || (!readSave() && !S.flags?.chapterComplete && !S.flags?.checkpoint?.active);
+  if (!fresh) { continueGame(); return; }
+  enterGameScreen();
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  // reset persistent player state
+  S.money = 20; S.bhaukaal = 0; S.bhaukaalMode = false; S._bhaukaalT = 0;
+  S.hp = 100; S.xp = 0; S.level = 1; S.hpCap = 100; S.samosas = 0; S.missionIdx = 0; S.flags = {};
+  $('bhaukaal-vignette')?.classList.add('hidden');
+  audio.setBhaukaalMode?.(false);
+  if (ctx.vehicles?.driving) { try { ctx.vehicles.exit(); } catch { /* optional */ } }
+  ctx.hud?.hideTutorial?.();
+  ctx.dialogue?.skip?.();
+  ctx.missions?.stop?.();
+  ctx.missions?.resetForNewGame?.();
+  // player to spawn + full HP
+  audio.setEngine?.(0, false);
+  ctx.player?.setDriving?.(false);
+  ctx.player?.setFollow?.(null);
+  healPlayer(100);
+  const sp = ctx.city?.spawn || { x: -2, z: 28 };
+  ctx.player?.respawn?.(sp.x, sp.z);
+  if (ctx.player?.group) {
+    ctx.player.group.position.set(sp.x, 0, sp.z);
+    if (sp.rotYDeg) ctx.player.group.rotation.y = THREE.MathUtils.degToRad(sp.rotYDeg);
+  }
   S.mode = 'playing';
   ctx.hud?.toast('🦁 Sheru Bhai: Bhaukaal Nagar', 'Mission tracker dekho — scene banega!');
-  ctx.missions?.start?.(S.missionIdx || 0);
+  ctx.missions?.start?.(0);
+  startTutorialForCurrentState();
+}
+
+// First-run guided hints (v3 new-player ease). Steps advance on real actions.
+let tutPunched = false;
+let tutSpawn = null;
+let tutMaxDist = 0;
+let tutDriveT = 0;
+const TUT = [
+  { text: '🦁 WASD se chalo • Mouse drag = camera ghumao', done: () => tutMaxDist > 6 },
+  { text: 'Chintu ke paas jao — E dabao baat karne ke liye 💬', done: () => S.mode === 'dialogue' },
+  { text: 'Basanti (bike) ke paas jao — E dabao chalane ke liye 🏍', done: () => S.mode === 'driving' },
+  { text: 'WASD chalao • Shift = tez daudo • H = honk 📣', done: () => tutDriveT > 4 },
+  { text: 'Click/F = mukka 👊 • Q = Gabbar 🐐 ram!', done: () => tutPunched },
+  { text: 'Tab dabao — SheruPhone 📱 kholo (map, missions, settings)', done: () => !!ctx.hud?.phoneOpen },
+];
+function updateTutorial(dt) {
+  let step = S.flags.tut || 0;
+  if (step >= 99 || !TUT[step]) return;
+  try {
+    if (tutSpawn) {
+      const p = focusPos();
+      tutMaxDist = Math.max(tutMaxDist, Math.hypot(p.x - tutSpawn.x, p.z - tutSpawn.z));
+    }
+    if (S.mode === 'driving') tutDriveT += dt;
+    let guard = 0;
+    while (step < 99 && TUT[step] && guard++ < 6) {
+      if (!TUT[step].done()) break;
+      step++;
+      S.flags.tut = step;
+      emit('save');
+    }
+    if (step >= 99 || !TUT[step]) {
+      if (S.flags.tut >= 99) { /* already finished elsewhere */ }
+      ctx.hud?.hideTutorial?.();
+      if (step >= TUT.length) {
+        S.flags.tut = 99;
+        emit('save');
+        ctx.hud?.toast?.('Ab scene tumhara hai! 🦁', 'Har jagah peela star = agla target');
+      }
+    } else {
+      ctx.hud?.showTutorial?.(TUT[step].text);
+    }
+  } catch { /* tutorial optional */ }
 }
 
 const clock = new THREE.Clock();
@@ -281,7 +585,8 @@ function loop() {
     }
     ctx.crowd?.update?.(dtWorld * 0.6);
     ctx.fx?.update?.(dtWorld);
-  } else if (inGame) {
+  } else if (inGame && !S.paused) {
+    updateTutorial(rawDt);
     ctx.dialogue?.update?.(rawDt);
     ctx.missions?.update?.(dtWorld);
 
@@ -299,11 +604,19 @@ function loop() {
       ctx.player?.update?.(dtWorld); // driving: player.update handles follow-camera
       ctx.crowd?.update?.(dtWorld);
       if (Input.pressedInteract) {
+        // v2: step out to the vehicle's LEFT side, facing it.
+        const veh0 = ctx.vehicles?.driving;
+        const vp = veh0?.group?.position || veh0?.pos || focusPos();
+        const hh = veh0?.heading ?? 0;
+        const lx = Math.cos(hh), lz = -Math.sin(hh); // left of forward (sin,cos)
         ctx.vehicles?.exit?.();
         ctx.player?.setDriving?.(false);
         ctx.player?.setFollow?.(null);
-        const p = focusPos();
-        if (ctx.player?.group) ctx.player.group.position.set(p.x + 1.6, 0, p.z);
+        if (ctx.player?.group) {
+          ctx.player.group.position.set(vp.x + lx * 1.3, 0, vp.z + lz * 1.3);
+          ctx.player.group.rotation.y = Math.atan2(-lx, -lz);
+          if (ctx.player._vel) { ctx.player._vel.x = 0; ctx.player._vel.z = 0; }
+        }
         S.mode = 'playing'; audio.setEngine(0, false);
       }
     } else {
@@ -330,22 +643,29 @@ function loop() {
     if (prompt) {
       let show = false, label = 'Press E';
       if (S.mode === 'playing') {
-        const veh = ctx.vehicles?.nearest?.(focusPos(), 3.4);
-        if (veh) { show = true; label = 'E — Vehicle chalao 🚗'; }
+        if (ctx.missions?.nearTalkPoi?.()) { show = true; label = ctx.missions?.interactLabel?.() || 'E — interact'; }
+        else { const veh = ctx.vehicles?.nearest?.(focusPos(), 3.4); if (veh) { show = true; label = 'E — Vehicle chalao 🚗'; } }
       } else if (S.mode === 'driving') { show = true; label = 'E — Utro'; }
       prompt.classList.toggle('hidden', !show);
       if (show) prompt.textContent = label;
     }
   }
 
-  try { updateEnvironment(dtWorld, elapsed); } catch {}
-  ctx.hud?.update?.(rawDt);
+  try { updateEnvironment(S.paused ? 0 : dtWorld, elapsed, focusPos()); } catch {}
+  ctx.hud?.update?.(S.paused ? 0 : rawDt);
   if (inGame && ctx.hud?.drawMaps) {
     let target = null;
     try { target = ctx.missions?.getTargetPos?.() || null; } catch {}
     const markers = [];
     if (target) markers.push({ x: target.x, z: target.z, color: '#ffd23f', star: true });
     try { ctx.hud.drawMaps({ playerPos: focusPos(), heading: ctx.player?.heading ?? camera.rotation.y, markers }); } catch {}
+  }
+  if (shakeT > 0) {
+    shakeT = Math.max(0, shakeT - rawDt * 1.2);
+    const k = shakeT / 0.4;
+    camera.position.x += (Math.random() - 0.5) * 0.5 * k;
+    camera.position.y += (Math.random() - 0.5) * 0.3 * k;
+    camera.position.z += (Math.random() - 0.5) * 0.5 * k;
   }
   renderer.render(scene, camera);
   clearFrameEdges();

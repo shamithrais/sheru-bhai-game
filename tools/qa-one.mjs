@@ -5,6 +5,7 @@ const [x, z, name, quality = 'low'] = process.argv.slice(2);
 const browser = await puppeteer.launch({
   executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   headless: true,
+  protocolTimeout: 600000,
   args: ['--no-sandbox', '--disable-gpu-sandbox', '--use-gl=angle', '--use-angle=d3d11', '--enable-webgl=true', '--window-size=1280,800'],
 });
 const page = await browser.newPage();

@@ -41,6 +41,7 @@ export const VEHICLE_RELS = {
   jcb: '01-vehicles/jcb_backhoe_loader.glb',
   forklift: '01-vehicles/forklift_low_poly.glb',
   excavator: '01-vehicles/excavator.glb',
+  trunks: '01-vehicles/indian_trunks.glb',
 };
 
 const SEAT_OFFSETS = {
@@ -60,6 +61,17 @@ const DEG = Math.PI / 180;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Roads: avenues, ring road bands, plaza circle, station forecourt (v2 off-road feel). */
+function isOnRoad(x, z) {
+  if (Math.abs(x) < 6.5 || Math.abs(z) < 6.5) return true;
+  const ax = Math.abs(x), az = Math.abs(z);
+  if (((ax >= 57 && ax <= 67) && az < 67) || ((az >= 57 && az <= 67) && ax < 67)) return true;
+  const dx = x - 0, dz = z - 14;
+  if (dx * dx + dz * dz < 17 * 17) return true;
+  if (x >= -26 && x <= 26 && z >= -90 && z <= -79) return true;
+  return false;
+}
 
 function inferKind(rel = '') {
   if (/1948|indian_chief|black_hawk/i.test(rel)) return 'bike';
@@ -134,6 +146,7 @@ export class VehicleManager {
     });
     if (!group.rotation) group.rotation = { x: 0, y: 0, z: 0 };
     if (!group.position) group.position = { x, y: 0, z };
+    if ('order' in group.rotation) group.rotation.order = 'YXZ'; // body roll/pitch feel (v2)
     group.rotation.y = heading + offset;
 
     const fp = group.userData?.footprint;
@@ -163,6 +176,7 @@ export class VehicleManager {
       riderPromise: null,
       active: true,
       pauseT: 0,
+      steer: 0, _steer: 0, _roll: 0, _pitch: 0, _hitCd: 0, offroad: false,
     };
     this.vehicles.push(vehicle);
     return vehicle;
@@ -185,11 +199,11 @@ export class VehicleManager {
     return v;
   }
 
-  /** Mission chase target: separate auto instance looping the ring road (±62), speed 6, 1.2s corner pauses. */
+  /** Mission chase target: separate auto instance looping the ring road (±62), speed 4.6 (sprint-catchable), 1.6s corner pauses. */
   async addTrafficAuto() {
     if (this.thiefAuto) return this.thiefAuto;
     const v = await this._addLoopVehicle(HERO.auto, {
-      x: 62, z: 0, rotYDeg: 180, kind: 'auto', speed: 6, pauseDuration: 1.2,
+      x: 62, z: 0, rotYDeg: 180, kind: 'auto', speed: 4.6, pauseDuration: 1.6,
       waypoints: [
         { x: 62, z: -62 },
         { x: -62, z: -62 },
@@ -198,6 +212,52 @@ export class VehicleManager {
       ],
     });
     this.thiefAuto = v;
+    return v;
+  }
+
+  /** v2 traffic: second auto on the ring, inner lane (±59), CCW, speed 6.5. */
+  async addTrafficAuto2() {
+    if (this.auto2) return this.auto2;
+    const v = await this._addLoopVehicle(HERO.auto, {
+      x: -59, z: 0, rotYDeg: 0, kind: 'auto', speed: 6.5, pauseDuration: 1.2,
+      waypoints: [
+        { x: -59, z: 59 },
+        { x: 59, z: 59 },
+        { x: 59, z: -59 },
+        { x: -59, z: -59 },
+      ],
+    });
+    this.auto2 = v;
+    return v;
+  }
+
+  /** v2 traffic: bus on the ring road (±62) CW, speed 6, long corner pauses. */
+  async addTrafficBus() {
+    if (this.busLoop) return this.busLoop;
+    const v = await this._addLoopVehicle(VEHICLE_RELS.bus, {
+      x: -62, z: 0, rotYDeg: 180, kind: 'bus', speed: 6, pauseDuration: 2,
+      waypoints: [
+        { x: -62, z: -62 },
+        { x: 62, z: -62 },
+        { x: 62, z: 62 },
+        { x: -62, z: 62 },
+      ],
+    });
+    this.busLoop = v;
+    return v;
+  }
+
+  /** v2 traffic: cycle rickshaw up/down the N-S avenue lane x=2.5, pauses to turn at ends. */
+  async addTrafficRickshaw() {
+    if (this.rickshawLoop) return this.rickshawLoop;
+    const v = await this._addLoopVehicle(VEHICLE_RELS.rickshaw, {
+      x: 2.5, z: -48, rotYDeg: 0, kind: 'rickshaw', speed: 5, pauseDuration: 1.5,
+      waypoints: [
+        { x: 2.5, z: -48 },
+        { x: 2.5, z: 48 },
+      ],
+    });
+    this.rickshawLoop = v;
     return v;
   }
 
@@ -217,16 +277,14 @@ export class VehicleManager {
     return v;
   }
 
-  /** Excavator is a static set-piece at the boss arena (not drivable): push an AABB collider. */
+  /** Excavator is a static set-piece beside the hero warehouse (not drivable): capped AABB collider. */
   async _placeExcavatorStatic() {
+    const EX_X = 51.5, EX_Z = 53;
     const group = await this._place(VEHICLE_RELS.excavator, {
-      parent: this.scene || undefined, x: 46, z: 40, rotYDeg: -30,
+      parent: this.scene || undefined, x: EX_X, z: EX_Z, rotYDeg: 180,
     });
-    const fp = group.userData?.footprint || { hx: 3.5, hz: 1.8 };
-    const a = Math.abs(-30 * DEG);
-    const hx = fp.hx * Math.cos(a) + fp.hz * Math.sin(a);
-    const hz = fp.hx * Math.sin(a) + fp.hz * Math.cos(a);
-    this.colliders.push({ x: 46, z: 40, hx, hz });
+    // measured GLB footprint is too wide for the yard lane: cap the solid footprint
+    this.colliders.push({ x: EX_X, z: EX_Z, hx: 2.2, hz: 2.2 });
     this.excavator = group;
     this.excavatorGroup = group;
     return group;
@@ -239,7 +297,8 @@ export class VehicleManager {
   async init() {
     if (this._spawnPromise) return this._spawnPromise;
     this._spawnPromise = (async () => {
-      this.basanti = await this.addDrivable(VEHICLE_RELS.bike, { x: -3, z: 20, rotYDeg: 180, kind: 'bike' });
+      // Facing the open chowk (+z): parked with her nose clear of the bhelpuri stall behind.
+      this.basanti = await this.addDrivable(VEHICLE_RELS.bike, { x: -3, z: 20, rotYDeg: 0, kind: 'bike' });
       this.heroAuto = await this.addDrivable(VEHICLE_RELS.auto, { x: 5, z: 10, rotYDeg: 180, kind: 'auto' });
       this.altoCar = await this.addDrivable(VEHICLE_RELS.alto, { x: -20, z: -16, rotYDeg: 90, kind: 'car' });
       this.buzzCar = await this.addDrivable(VEHICLE_RELS.buzz, { x: -30, z: -34, rotYDeg: 90, kind: 'car' });
@@ -247,11 +306,15 @@ export class VehicleManager {
       this.tataTruck = await this.addDrivable(VEHICLE_RELS.tata, { x: 28, z: 27, rotYDeg: 90, kind: 'truck' });
       this.indianTruck = await this.addDrivable(VEHICLE_RELS.indianTruck, { x: 36, z: 16, rotYDeg: 180, kind: 'truck' });
       this.rickshaw = await this.addDrivable(VEHICLE_RELS.rickshaw, { x: 12, z: 4, rotYDeg: 180, kind: 'rickshaw' });
-      this.jcb = await this.addDrivable(VEHICLE_RELS.jcb, { x: 42, z: 36, rotYDeg: 90, kind: 'jcb' });
-      this.forklift = await this.addDrivable(VEHICLE_RELS.forklift, { x: 33, z: 34, rotYDeg: 90, kind: 'forklift' });
+      this.jcb = await this.addDrivable(VEHICLE_RELS.jcb, { x: 36.8, z: 50.5, rotYDeg: 90, kind: 'jcb' });
+      this.forklift = await this.addDrivable(VEHICLE_RELS.forklift, { x: 37.6, z: 28.6, rotYDeg: 0, kind: 'forklift' });
+      this.trunksTruck = await this.addDrivable(VEHICLE_RELS.trunks, { x: 30, z: 20, rotYDeg: 90, kind: 'truck' });
       await this._placeExcavatorStatic();
       this.thiefAuto = await this.addTrafficAuto();
       this.trafficCar = await this.addTrafficCar();
+      this.auto2 = await this.addTrafficAuto2();
+      this.busLoop = await this.addTrafficBus();
+      this.rickshawLoop = await this.addTrafficRickshaw();
       return this;
     })();
     try {
@@ -307,6 +370,8 @@ export class VehicleManager {
     }
     this.driving = null;
     v.speed = 0;
+    v._steer = 0; v.steer = 0; v._roll = 0; v._pitch = 0;
+    if (v.group?.rotation) { v.group.rotation.x = 0; v.group.rotation.z = 0; }
     if (v.rider) v.rider.visible = false;
     S.mode = 'playing';
     emit('vehicle-speed', 0);
@@ -338,17 +403,21 @@ export class VehicleManager {
     return v.riderPromise;
   }
 
-  /** Spin wheel/tyre nodes once-collected (guarded): rotation.x += speed*dt*2. */
+  /** Spin wheel/tyre nodes once-collected (guarded); front wheels also yaw with steering (v2). */
   _spinWheels(v, dt) {
     if (v._wheels === null || v._wheels === undefined) {
       v._wheels = [];
-      v.group?.traverse?.((o) => { if (WHEEL_RE.test(o.name || '')) v._wheels.push(o); });
+      v.group?.traverse?.((o) => {
+        if (WHEEL_RE.test(o.name || '')) v._wheels.push({ o, front: /front/i.test(o.name || '') });
+      });
       v.wheels = v._wheels;
     }
-    const d = v.speed * dt * 2;
-    if (!d) return;
+    const d = v.speed * dt / Math.max(0.25, (v.radius || 1) * 0.55);
+    const steerYaw = (v._steer || 0) * 0.45;
     for (const w of v._wheels) {
-      if (w.rotation) w.rotation.x += d;
+      if (!w.o.rotation) continue;
+      w.o.rotation.x += d;
+      if (w.front) w.o.rotation.y = steerYaw;
     }
   }
 
@@ -398,19 +467,66 @@ export class VehicleManager {
   _updateDriving(dt) {
     const v = this.driving;
     if (!v) return;
-    const throttle = Input.axisZ || 0; // W/S
-    const steer = Input.axisX || 0; // A/D
-    v.speed += throttle * v.accel * dt;
-    if (!throttle) { // drag to 0
-      v.speed -= v.speed * Math.min(1, 1.8 * dt);
+    const throttle = clamp(Input.axisZ || 0, -1, 1); // W/S
+    const steerIn = clamp(Input.axisX || 0, -1, 1); // A/D
+    // Smoothed steering (v2): kills twitch, ramps like a real steering rack.
+    v._steer = (v._steer || 0) + (steerIn - (v._steer || 0)) * Math.min(1, dt * 7);
+    v.steer = v._steer;
+    const steer = v._steer;
+    const handbrake = !!(Input.down && Input.down.has('Space'));
+
+    const onRoad = isOnRoad(v.pos.x, v.pos.z);
+    if (onRoad === v.offroad) { /* unchanged */ }
+    else { v.offroad = !onRoad; emit('offroad', v, v.offroad); }
+    const vmax = v.maxSpeed * (onRoad ? 1 : 0.45);
+
+    if (throttle > 0) {
+      // Torque curve: strong off the line, tapering near top speed.
+      const a = v.accel * (1 - Math.max(0, v.speed) / Math.max(0.1, vmax) * 0.55);
+      v.speed += throttle * a * dt;
+    } else if (throttle < 0) {
+      if (v.speed > 0.3) v.speed -= 14 * dt; // foot brake
+      else v.speed += throttle * v.accel * 0.7 * dt; // reverse
+    } else {
+      v.speed -= v.speed * Math.min(1, (onRoad ? 1.1 : 2.0) * dt); // engine braking / dirt drag
       if (Math.abs(v.speed) < 0.05) v.speed = 0;
     }
-    v.speed = clamp(v.speed, -v.maxSpeed * 0.35, v.maxSpeed);
-    v.heading += steer * clamp(v.speed / v.maxSpeed, -1, 1) * 1.9 * dt * (v.speed < 0 ? -1 : 1) * (v.kind === 'bike' ? 1.3 : 1);
+    if (handbrake) {
+      const dec = Math.sign(v.speed) * Math.min(Math.abs(v.speed), 10 * dt);
+      v.speed -= dec;
+      emit('handbrake', v);
+    }
+    v.speed = clamp(v.speed, -vmax * 0.35, vmax);
+
+    // Bicycle steering: rate falls with speed, zero at standstill, inverts in reverse.
+    let rate = steer * (1.6 / (1 + Math.abs(v.speed) * 0.06)) * Math.tanh(v.speed / 2.5);
+    if (v.kind === 'bike') rate *= 1.35;
+    if (handbrake && Math.abs(v.speed) > 1) rate *= 1.5;
+    v.heading += rate * dt;
+
+    const px = v.pos.x, pz = v.pos.z;
     v.pos.x += Math.sin(v.heading) * v.speed * dt;
     v.pos.z += Math.cos(v.heading) * v.speed * dt;
     resolveCircle(v.pos, v.radius, this.colliders);
+    v._hitCd = Math.max(0, (v._hitCd || 0) - dt);
+    const corrected = Math.hypot(v.pos.x - px - Math.sin(v.heading) * v.speed * dt,
+                                 v.pos.z - pz - Math.cos(v.heading) * v.speed * dt);
+    if (corrected > 0.3 && v._hitCd <= 0) {
+      v.speed *= 0.35;
+      v._hitCd = 0.3;
+      emit('vehicle-hit', v, corrected);
+    }
+
+    // Body feel: roll into corners, pitch under accel/brake (smoothed, YXZ order).
+    const speedNorm = clamp(Math.abs(v.speed) / Math.max(1, v.maxSpeed), 0, 1);
+    const rollT = -steer * speedNorm * 0.06;
+    const pitchT = throttle > 0 ? -0.02 : (throttle < 0 && v.speed > 0.3 ? 0.025 : 0);
+    const bk = Math.min(1, dt * 8);
+    v._roll = (v._roll || 0) + (rollT - (v._roll || 0)) * bk;
+    v._pitch = (v._pitch || 0) + (pitchT - (v._pitch || 0)) * bk;
     v.group.rotation.y = v.heading + v.frontOffset;
+    v.group.rotation.z = v._roll;
+    v.group.rotation.x = v._pitch;
     this._spinWheels(v, dt);
     const speed01 = clamp(Math.abs(v.speed) / v.maxSpeed, 0, 1);
     emit('vehicle-speed', speed01);

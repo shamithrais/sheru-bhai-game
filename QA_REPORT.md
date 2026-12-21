@@ -153,3 +153,29 @@ Director screenshots the gallery built by `src/debug/gallery.js` (`buildGallery`
 - **electric_pole (1) scale** - `07-street-props/electric_pole (1).glb`: compare directly against `07-street-props/electric_pole.glb` in the same pass.
 - **wedding stage orientation** - `10-culture-sports-props/traditional_wedding_stage_decoration.glb`: verify which way the stage/front faces.
 - **city map backdrop perf** - `11-environments-scenes/indian_bike_driving_3d_map.glb`: verify frame cost when used as the large backdrop, not just in the gallery grid.
+
+## v4 gameplay QA - full automated playthrough (real Chrome headless, D3D11 ANGLE)
+
+`tools/qa-fullrun.mjs` plays the whole chapter with real key presses (E talk/enter, F punch, H honk,
+Tab phone, W throttle) and asserts state after every step. Latest results:
+
+- Production build (http://localhost:4173): ALL PASSED - 181 checks
+- Dev server (http://localhost:5173): ALL PASSED - 181 checks
+- No uncaught page errors or console errors (result JSON: qa-shots/qa-fullrun-*-result.json)
+
+Covered end to end: fresh menu -> M1 (talk, 3 clues, thief chase catch, outro card) -> M2 chai
+delivery -> M3 (real honk clears cows, 5 laddoos) -> mid-mission reload and Continue (resumes the
+exact step without intro) -> M4 (warehouse 3-goon brawl and Tiger boss defeated with real F
+punches, mid-fight reload/Continue) -> M5 (race: on-foot gates ignored, fail screen + Respawn,
+mount Basanti with E and drive 8 gates) -> M6 (ghat -> wedding front, 4-goon brawl, Pandit talk)
+-> chapter-end card -> Free Roam delivery job -> SheruPhone replay of M1 -> pause/quit/Continue
+-> New Game reset and reload.
+
+Bugs found and fixed by this pass:
+1. Fight objectives never completed: hidden "parked" goons still counted as alive, so a 3-goon
+   fight waited on the hidden 4th. Parked goons are now marked down (crowd.js spawnGoons).
+2. Basanti was parked nose-first 1.4m from the bhelpuri stall collider - W built speed but the
+   bike could not move. Re-parked facing the open chowk.
+3. Replays replayed the mission intro dialogue; intros are now skipped for replays.
+4. The objective panel kept stale job text after a free-roam job ended; it now returns to
+   the Free Roam objective.

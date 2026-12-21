@@ -6,11 +6,12 @@ import { Input } from '../core/input.js';
 import { S, on, emit, addBhaukaal } from '../core/state.js';
 import { resolveCircle } from '../core/physics.js';
 import { HERO } from '../core/registry.js';
-import { placeModel as placeModelDefault } from '../core/loader.js';
+import { placeModel as placeModelDefault, startAnim } from '../core/loader.js';
 
-// Rotation.y is set to atan2(move.x, move.z) + FACE_OFFSET. 0 = model authored
-// facing +Z at rotY 0. Tweak after gallery QA if sheru_bhai.glb faces elsewhere.
-export const FACE_OFFSET = 0;
+// Rotation.y is set to atan2(move.x, move.z) + FACE_OFFSET. sheru_bhai.glb is
+// authored facing +X (verified by rig detection: toe/foot direction +X), so the
+// offset that maps model forward onto the movement direction is -90deg.
+export const FACE_OFFSET = -Math.PI / 2;
 
 const SPAWN = { x: -2, z: 28 };
 const WALK_SPEED = 4.2;
@@ -94,6 +95,9 @@ export class PlayerController {
     this.jumpY = 0;
     this.grounded = true;
     this.speed = 0; // current horizontal speed (m/s), for HUD/debug
+    this._vel = { x: 0, z: 0 }; // smoothed horizontal velocity (v2)
+    this._mixer = null; this._walkAction = null; this._idleAction = null; this._walkW = 0;
+    this._squash = 1; this._modelBaseScaleY = 1;
     this.time = 0;
     this.walkPhase = 0;
     this._moveBlend = 0;
@@ -137,12 +141,57 @@ export class PlayerController {
         setVec3(model.position, 0, 0, 0);
         if (model.rotation) model.rotation.set(0, 0, 0);
         this.group.add(model);
+        this._modelBaseScaleY = Number.isFinite(model.scale?.y) && model.scale.y !== 0 ? model.scale.y : 1;
+        this._setupAnim(model);
         this.ready = true;
       })
       .catch((err) => {
         // Keep the invisible root playable (camera/collision still work).
         console.error('[player] Sheru model load failed:', err);
       });
+  }
+
+  /** Wire baked Walk/Idle clips (v2 rigging) if Sheru's GLB has them. */
+  _setupAnim(model) {
+    try {
+      const clips = model?.userData?.gltf?.animations || [];
+      if (!clips.length || !clips.some((c) => c.name === 'Walk')) return;
+      const mixer = startAnim(model, 'Walk');
+      if (!mixer) return;
+      this._mixer = mixer;
+      this._walkAction = model.userData.action || null;
+      const idleClip = clips.find((c) => c.name === 'Idle');
+      if (idleClip && this._walkAction) {
+        const ia = mixer.clipAction(idleClip);
+        ia.setLoop(THREE.LoopRepeat, Infinity);
+        ia.weight = 0;
+        ia.enabled = false;
+        ia.play();
+        this._idleAction = ia;
+      }
+      if (this._walkAction) { this._walkAction.weight = 0; this._walkAction.enabled = false; this._walkW = 0; }
+    } catch (e) {
+      console.warn('[player] walk anim setup failed, procedural fallback:', e?.message);
+      this._mixer = null; this._walkAction = null; this._idleAction = null;
+    }
+  }
+
+  _updateAnim(dt) {
+    if (!this._mixer) return;
+    const sp = this.speed;
+    const targetW = sp > 0.3 ? (this.grounded ? 1 : 0.55) : 0;
+    this._walkW += (targetW - this._walkW) * Math.min(1, dt * 8);
+    if (this._walkAction) {
+      this._walkAction.enabled = this._walkW > 0.02;
+      this._walkAction.weight = this._walkW;
+      this._walkAction.timeScale = clamp(sp / 1.45, 0.6, 2.0);
+    }
+    if (this._idleAction) {
+      const iw = clamp(1 - this._walkW, 0, 1);
+      this._idleAction.enabled = iw > 0.02;
+      this._idleAction.weight = iw;
+    }
+    this._mixer.update(dt);
   }
 
   /** Live player position (Vector3). Same object as group.position. */
@@ -200,6 +249,9 @@ export class PlayerController {
     this.vy = 0;
     this.grounded = true;
     this.speed = 0;
+    if (this._vel) { this._vel.x = 0; this._vel.z = 0; }
+    this._squash = 1; this._walkW = 0;
+    if (this.model) this.model.scale.y = this._modelBaseScaleY;
     this.dead = false;
     this.punchCooldown = 0;
     this.punchActive = 0;
@@ -246,6 +298,7 @@ export class PlayerController {
     const oy = Math.sin(this.pitch) * this.dist;
     const oz = Math.cos(this.yaw) * cp * this.dist;
     this._tmpDesired.set(fx + ox, fy + oy + CAMERA_UP, fz + oz);
+    this._pullInCamera(fx, fy + CAMERA_UP, fz);
 
     const alpha = dt > 0 ? 1 - Math.exp(-10 * dt) : 0;
     if (this._snapCamera || alpha <= 0) {
@@ -262,9 +315,71 @@ export class PlayerController {
       }
     }
 
+    this._pushOutOfColliders(camera.position);
+    // FOV kick: sprint +6, driving up to +8 (v2 feel)
+    if (typeof camera.fov === 'number') {
+      let targetFov = 58;
+      if (Input.sprint && this.speed > 4.5) targetFov += 6;
+      if (this.driving) {
+        const drv = this.ctx?.vehicles?.driving;
+        if (drv) targetFov += clamp(Math.abs(drv.speed || 0) / Math.max(1, drv.maxSpeed || 15), 0, 1) * 8;
+      }
+      const nf = camera.fov + (targetFov - camera.fov) * Math.min(1, Math.max(dt, 0.016) * 5);
+      if (Math.abs(nf - camera.fov) > 0.05) { camera.fov = nf; camera.updateProjectionMatrix?.(); }
+    }
     this._tmpLook.set(this._smoothFocus.x, this._smoothFocus.y + CAMERA_UP, this._smoothFocus.z);
     if (typeof camera.lookAt === 'function') {
       camera.lookAt(this._tmpLook.x, this._tmpLook.y, this._tmpLook.z);
+    }
+  }
+
+  /** Pull the desired camera position in front of any AABB between focus and it. */
+  _pullInCamera(fx0, fy0, fz0) {
+    const d = this._tmpDesired;
+    if (!Number.isFinite(d.x) || d.y > 6.5) return;
+    const dx = d.x - fx0, dy = d.y - fy0, dz = d.z - fz0;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-4) return;
+    let tMin = 1;
+    const ex = 0.35;
+    for (const c of this._colliders()) {
+      if (!c || !Number.isFinite(c.x) || !Number.isFinite(c.z)) continue;
+      const hx = (Number.isFinite(c.hx) ? c.hx : 0.5) + ex;
+      const hz = (Number.isFinite(c.hz) ? c.hz : 0.5) + ex;
+      if (Math.abs(fx0 - c.x) < hx && Math.abs(fz0 - c.z) < hz) continue; // focus inside: skip
+      let t0 = 0, t1 = 1, ok = true;
+      if (Math.abs(dx) < 1e-9) { if (Math.abs(fx0 - c.x) > hx) ok = false; }
+      else {
+        let ta = ((c.x - hx) - fx0) / dx, tb = ((c.x + hx) - fx0) / dx;
+        if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) ok = false;
+      }
+      if (!ok) continue;
+      if (Math.abs(dz) < 1e-9) { if (Math.abs(fz0 - c.z) > hz) continue; }
+      else {
+        let ta = ((c.z - hz) - fz0) / dz, tb = ((c.z + hz) - fz0) / dz;
+        if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) continue;
+      }
+      if (t0 > 0.02 && t0 < tMin) tMin = t0;
+    }
+    if (tMin < 1) {
+      const tt = Math.min(1, Math.max(tMin * 0.92, Math.min(1, 1.4 / len)));
+      d.set(fx0 + dx * tt, fy0 + dy * tt, fz0 + dz * tt);
+    }
+  }
+
+  _pushOutOfColliders(p) {
+    if (!p || p.y > 6.5) return;
+    for (const c of this._colliders()) {
+      if (!c || !Number.isFinite(c.x)) continue;
+      const hx = (Number.isFinite(c.hx) ? c.hx : 0.5) + 0.35;
+      const hz = (Number.isFinite(c.hz) ? c.hz : 0.5) + 0.35;
+      const dx = p.x - c.x, dz = p.z - c.z;
+      if (Math.abs(dx) >= hx || Math.abs(dz) >= hz) continue;
+      const px = hx - Math.abs(dx), pz = hz - Math.abs(dz);
+      if (px < pz) p.x = c.x + (dx >= 0 ? hx : -hx);
+      else p.z = c.z + (dz >= 0 ? hz : -hz);
     }
   }
 
@@ -287,9 +402,11 @@ export class PlayerController {
     // Lunge along the model's visual forward within the player root:
     // (sin(FACE_OFFSET), cos(FACE_OFFSET)) in root space == +Z when offset is 0.
     const lunge = env * 0.15;
+    // Lunge toward the model's authored forward in root space. FACE_OFFSET=-90deg
+    // (+X authored) -> (-sin(-90), 0, cos(-90)) = (+1,0,0) ✓; FACE 0 -> +Z ✓.
     setVec3(
       this.model.position,
-      Math.sin(FACE_OFFSET) * lunge,
+      -Math.sin(FACE_OFFSET) * lunge,
       0,
       Math.cos(FACE_OFFSET) * lunge,
     );
@@ -390,6 +507,7 @@ export class PlayerController {
     // Driving: player is hidden, camera alone follows the vehicle focus.
     if (this.driving) {
       this.speed = 0;
+      if (this._vel) { this._vel.x = 0; this._vel.z = 0; }
       if (step > 0) this._decayWalkPose(step);
       this._updateCamera(step);
       return;
@@ -421,21 +539,26 @@ export class PlayerController {
     const len = Math.hypot(mx, mz);
 
     let speedBase = Input.sprint ? SPRINT_SPEED : WALK_SPEED;
+    speedBase *= 1 + 0.02 * ((S.level || 1) - 1); // level perk: +2% speed per level
     if (S.bhaukaalMode) speedBase *= BHAUKAAL_SPEED_MULT;
 
     const moving = len > 1e-4;
     // Analog magnitude preserved for touch (<1); keyboard diagonals (>1)
     // are normalised to full speed.
     const mag = Math.min(len, 1);
-    this.speed = moving ? mag * speedBase : 0;
     let dirX = 0;
     let dirZ = 0;
-    if (moving) {
-      dirX = mx / len;
-      dirZ = mz / len;
-      this.group.position.x += dirX * this.speed * step;
-      this.group.position.z += dirZ * this.speed * step;
-    }
+    if (moving) { dirX = mx / len; dirZ = mz / len; }
+    let targetSpeed = moving ? mag * speedBase : 0;
+    if (this.punchActive > 0) targetSpeed *= 0.45; // punching plants your feet (v2)
+    // Velocity smoothing (v2): accel 12/s grounded, 4/s airborne.
+    if (!this._vel) this._vel = { x: 0, z: 0 };
+    const vk = 1 - Math.exp(-(this.grounded ? 12 : 4) * step);
+    this._vel.x += (dirX * targetSpeed - this._vel.x) * vk;
+    this._vel.z += (dirZ * targetSpeed - this._vel.z) * vk;
+    this.group.position.x += this._vel.x * step;
+    this.group.position.z += this._vel.z * step;
+    this.speed = Math.hypot(this._vel.x, this._vel.z);
 
     // --- Jump / gravity ------------------------------------------------------
     if (Input.pressedJump && this.grounded) {
@@ -446,6 +569,7 @@ export class PlayerController {
       this.vy += GRAVITY * step;
       this.jumpY += this.vy * step;
       if (this.jumpY <= 0) {
+        if (this.vy < -1) this._squash = 0.9; // landing squash (v2)
         this.jumpY = 0;
         this.vy = 0;
         this.grounded = true;
@@ -473,16 +597,24 @@ export class PlayerController {
     const poseAlpha = 1 - Math.exp(-10 * step);
     this._moveBlend += (blendTarget - this._moveBlend) * poseAlpha;
 
-    const bobY = this.grounded
+    const useClipAnim = !!this._walkAction;
+    const bobY = (!useClipAnim && this.grounded)
       ? Math.abs(Math.sin(this.walkPhase)) * 0.07 * this._moveBlend
       : 0;
-    const swayTarget = this.grounded
+    const swayTarget = (!useClipAnim && this.grounded)
       ? Math.sin(this.walkPhase) * 0.06 * this._moveBlend
       : 0;
-    const leanTarget = moving ? this.speed * 0.012 : 0;
+    const leanTarget = (!useClipAnim && moving) ? this.speed * 0.012 : 0;
     this.group.rotation.z += (swayTarget - this.group.rotation.z) * poseAlpha;
     this.group.rotation.x += (leanTarget - this.group.rotation.x) * poseAlpha;
     this.group.position.y = this.jumpY + bobY;
+    // Landing squash recovery (model root only; base scale from loader normalize)
+    if (this.model && this._squash < 1) {
+      this._squash += (1 - this._squash) * (1 - Math.exp(-8 * step));
+      if (this._squash > 0.995) { this._squash = 1; this.model.scale.y = this._modelBaseScaleY; }
+      else this.model.scale.y = this._modelBaseScaleY * this._squash;
+    }
+    this._updateAnim(step);
 
     // --- Punch (edge-triggered; main clears pressedPunch end of frame) -------
     if (Input.pressedPunch) this._tryPunch();
